@@ -1151,3 +1151,159 @@ body {
     width: 100%;
   }
 }
+
+/* Journal and goals page layouts */
+.journal-entry-card,
+.goal-card {
+  overflow-wrap: anywhere;
+}
+
+.journal-entry-card p {
+  line-height: 1.7;
+}
+
+.goal-progress-form .form-range {
+  min-width: 0;
+}
+
+.habit-main {
+  min-width: 0;
+}
+
+.habit-main > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+  .journal-page-heading,
+  .goals-page-heading {
+    align-items: stretch !important;
+    margin-bottom: 1rem !important;
+  }
+
+  .journal-page-heading > div:first-child,
+  .goals-page-heading > div:first-child {
+    width: 100%;
+  }
+
+  .journal-page-heading h4,
+  .goals-page-heading h4 {
+    font-size: 1.25rem;
+  }
+
+  .journal-write-button,
+  .goals-header-actions {
+    width: 100%;
+  }
+
+  .journal-write-button {
+    min-height: 46px;
+    justify-content: center;
+  }
+
+  .goals-header-actions > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .journal-search {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem !important;
+  }
+
+  .journal-search input {
+    min-width: 0;
+  }
+
+  .journal-search .btn {
+    min-height: 42px;
+  }
+
+  .journal-entry-card {
+    padding: 1rem !important;
+  }
+
+  .journal-entry-card > .d-flex:first-child {
+    align-items: flex-start !important;
+  }
+
+  .journal-entry-card h5 {
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+  }
+
+  .journal-entry-card form .btn {
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .journal-entry-card .row > div {
+    width: 100%;
+  }
+
+  .goals-panel {
+    padding: 1rem !important;
+  }
+
+  .goal-card {
+    padding: 0.85rem !important;
+  }
+
+  .goal-progress-form {
+    flex-wrap: wrap;
+    row-gap: 0.35rem !important;
+  }
+
+  .goal-progress-form .form-range {
+    flex: 1 1 calc(100% - 52px);
+  }
+
+  .goal-progress-form > span {
+    width: 42px !important;
+    text-align: end;
+  }
+
+  .goal-progress-form .btn {
+    width: 100%;
+    min-height: 40px;
+  }
+
+  .habit-row {
+    gap: 0.5rem;
+  }
+
+  .habit-row .habit-main {
+    flex: 1 1 auto;
+  }
+
+  .habit-row .habit-main > form .btn,
+  .habit-row > form .btn {
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #newJournalModal .modal-footer,
+  #newGoalModal .modal-footer,
+  #newHabitModal .modal-footer {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  #newJournalModal .modal-footer .btn,
+  #newGoalModal .modal-footer .btn,
+  #newHabitModal .modal-footer .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+}

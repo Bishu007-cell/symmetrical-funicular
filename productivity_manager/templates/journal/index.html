@@ -1,13 +1,14 @@
 {% extends "base.html" %}
+{% from "components/_custom_choice.html" import custom_choice %}
 {% block title %}Journal - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="journal-page-heading d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div>
     <h4 class="fw-bold mb-0"><i class="bi bi-book text-primary me-2"></i>Daily Journal</h4>
     <p class="text-muted small mb-0">Reflect on events, achievements, challenges, and lessons learned</p>
   </div>
-  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newJournalModal"><i class="bi bi-pen me-1"></i>Write Entry</button>
+  <button class="btn btn-primary journal-write-button" data-bs-toggle="modal" data-bs-target="#newJournalModal"><i class="bi bi-pen me-1"></i>Write Entry</button>
 </div>
 
 <!-- Mood Filter Chips (Swipeable on Mobile) -->
@@ -18,7 +19,7 @@
   {% endfor %}
 </div>
 
-<form class="nf-card p-2 mb-4 d-flex gap-2" method="GET">
+<form class="nf-card journal-search p-2 mb-4 d-flex gap-2" method="GET">
   {% if selected_mood %}<input type="hidden" name="mood" value="{{ selected_mood }}">{% endif %}
   <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm flex-grow-1" placeholder="Search journal entries, achievements, lessons...">
   <button class="btn btn-sm btn-outline-primary" type="submit">Search</button>
@@ -33,7 +34,7 @@
     </div>
     <div class="d-flex flex-column gap-3">
       {% for e in entries %}
-      <div class="nf-card p-3 p-md-4">
+      <div class="nf-card journal-entry-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
           <div>
             <h5 class="fw-bold mb-1">{{ e.title }}</h5>
@@ -106,7 +107,7 @@
         <div class="row g-3">
           <div class="col-6"><label class="form-label small fw-semibold">Date</label><input type="date" name="entry_date" value="{{ today }}" class="form-control"></div>
           <div class="col-6"><label class="form-label small fw-semibold">Mood</label>
-            <select name="mood" class="form-select"><option value="">Optional</option>{% for m in moods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select>
+            {{ custom_choice('mood', moods, '', 'Optional', include_none=True, none_label='Optional', control_id='journal-mood') }}
           </div>
           <div class="col-12"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" class="form-control" required placeholder="Daily reflection headline..."></div>
           <div class="col-12"><label class="form-label small fw-semibold">Free Writing</label><textarea name="content" rows="5" class="form-control" placeholder="How did today go?"></textarea></div>
