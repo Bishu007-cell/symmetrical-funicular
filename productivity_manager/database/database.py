@@ -83,8 +83,10 @@ def get_session() -> Session:
 
 @contextmanager
 def db_session() -> Generator[Session, None, None]:
-    """Transactional context manager that commits or rolls back safely."""
-    session = get_session()
+    """Transactional context manager with an isolated Session per block."""
+    if _session_factory is None:
+        raise RuntimeError("Database not initialized. Call init_db() first.")
+    session = _session_factory()
     try:
         yield session
         session.commit()
