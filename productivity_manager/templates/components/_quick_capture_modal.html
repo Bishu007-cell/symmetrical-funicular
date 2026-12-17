@@ -1,3 +1,4 @@
+{% from 'components/_custom_choice.html' import custom_choice %}
 <div class="modal fade" id="quickCaptureModal" tabindex="-1" aria-labelledby="quickCaptureModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" method="POST" action="{{ url_for('dashboard.quick_capture') }}">
@@ -10,13 +11,8 @@
       </div>
       <div class="modal-body">
         <div class="mb-3">
-          <label class="form-label fw-semibold">Type</label>
-          <select class="form-select" name="capture_type" id="qc-type-select">
-            <option value="task">Task</option>
-            <option value="note">Quick Note</option>
-            <option value="reminder">Reminder</option>
-            <option value="journal">Journal Entry</option>
-          </select>
+          <label class="form-label fw-semibold" for="capture_type-choice">Type</label>
+          {{ custom_choice('capture_type', [('task', 'Task'), ('note', 'Quick Note'), ('reminder', 'Reminder'), ('journal', 'Journal Entry')], 'task', 'Task') }}
         </div>
         <div class="mb-3">
           <label class="form-label fw-semibold">Title</label>
@@ -32,13 +28,8 @@
             <input type="date" class="form-control form-control-sm" name="due_date" value="{{ now_utc.strftime('%Y-%m-%d') }}">
           </div>
           <div class="col-6">
-            <label class="form-label small">Priority</label>
-            <select class="form-select form-select-sm" name="priority">
-              <option value="Medium">Medium</option>
-              <option value="High">High</option>
-              <option value="Critical">Critical</option>
-              <option value="Low">Low</option>
-            </select>
+            <label class="form-label small" for="quick-capture-priority-choice">Priority</label>
+            {{ custom_choice('priority', [('Medium', 'Medium'), ('High', 'High'), ('Critical', 'Critical'), ('Low', 'Low')], 'Medium', 'Medium', control_id='quick-capture-priority') }}
           </div>
         </div>
       </div>

@@ -2,33 +2,66 @@
 {% block title %}Voice Notes - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 voice-heading">
   <div>
     <h4 class="fw-bold mb-0"><i class="bi bi-mic-fill text-danger me-2"></i>Voice Notes</h4>
-    <p class="text-muted small mb-0">Record audio directly in your browser and store locally</p>
+    <p class="text-muted small mb-0">Capture a thought, watch your input level, and save it to your workspace.</p>
   </div>
   <a href="{{ url_for('notes.list_notes') }}" class="btn btn-outline-secondary btn-sm">All Notes</a>
 </div>
 
-<div class="nf-card p-4 mb-4">
-  <div class="row g-3 align-items-center">
-    <div class="col-md-5">
-      <label class="form-label small fw-semibold">Recording Title</label>
-      <input type="text" id="voice-title" class="form-control" placeholder="e.g., Morning Brainstorm">
+<section class="voice-recorder-card mb-4" aria-labelledby="voice-recorder-heading">
+  <div class="voice-recorder-topline">
+    <div class="d-flex align-items-center gap-3">
+      <span class="voice-recorder-icon"><i class="bi bi-soundwave"></i></span>
+      <div>
+        <h5 id="voice-recorder-heading" class="fw-bold mb-0">Voice capture</h5>
+        <p class="small mb-0 voice-recorder-hint">{% if transcription_language in ('auto', '') %}Auto-detect spoken language · transcript stays in that language.{% else %}Transcribe in {{ 'Amharic' if transcription_language == 'am' else transcription_language|upper }}.{% endif %}</p>
+      </div>
     </div>
-    <div class="col-md-7 d-flex flex-wrap align-items-end gap-2">
+    <span id="rec-state" class="voice-state" aria-live="polite"><span class="voice-state-dot"></span><span id="rec-status">Ready</span></span>
+  </div>
+
+  <div class="voice-visualizer-wrap">
+    <canvas id="voice-waveform" class="voice-waveform" aria-label="Live microphone waveform visualization"></canvas>
+    <div class="voice-visualizer-label"><span>LIVE INPUT</span><span><span class="voice-language-badge">{{ 'Auto-detect' if transcription_language in ('auto', '') else ('Amharic' if transcription_language == 'am' else transcription_language|upper) }}</span> · <span id="voice-sample-rate">Waiting for microphone</span></span></div>
+  </div>
+
+  <div class="voice-level-section">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="small fw-semibold">Input level</span>
+      <span id="voice-signal-label" class="small voice-signal-label">No signal</span>
+    </div>
+    <div class="voice-level-meter" role="meter" aria-label="Microphone input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span id="voice-level-fill"></span>
+    </div>
+    <div class="voice-level-scale"><span>-60 dBFS</span><span>-30</span><span>0 dBFS</span></div>
+  </div>
+
+  <div class="voice-metrics">
+    <div class="voice-metric"><span>RMS level</span><strong id="voice-rms">— dBFS</strong></div>
+    <div class="voice-metric"><span>Peak level</span><strong id="voice-peak">— dBFS</strong></div>
+    <div class="voice-metric voice-timer-metric"><span>Duration</span><strong id="rec-timer">00:00</strong></div>
+  </div>
+
+  <div class="voice-recorder-controls">
+    <div class="voice-title-field">
+      <label for="voice-title" class="form-label small fw-semibold">Recording title</label>
+      <input type="text" id="voice-title" class="form-control" placeholder="e.g., Morning brainstorm">
+    </div>
+    <div class="voice-button-group">
       <button id="btn-rec-start" class="btn btn-danger"><i class="bi bi-record-circle me-1"></i>Start Recording</button>
-      <button id="btn-rec-stop" class="btn btn-secondary" disabled><i class="bi bi-stop-circle me-1"></i>Stop &amp; Save</button>
-      <span id="rec-timer" class="fw-mono fw-bold ms-2">00:00</span>
-      <span id="rec-status" class="small text-muted ms-2">Ready</span>
+      <button id="btn-rec-stop" class="btn btn-outline-secondary" disabled><i class="bi bi-stop-circle me-1"></i>Stop &amp; Save</button>
+      <a id="voice-download-fallback" class="btn btn-outline-primary d-none" download><i class="bi bi-download me-1"></i>Download audio</a>
     </div>
   </div>
-</div>
+  <p class="voice-local-note small mb-0"><i class="bi bi-shield-check me-1"></i>Audio saves first. Local transcription may finish shortly after.</p>
+</section>
 
 <div class="row g-3">
   {% for vn in voice_notes %}
   <div class="col-md-6">
-    <div class="nf-card p-3">
+    <div class="nf-card p-3 voice-note-card">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <a href="{{ url_for('notes.view_note', note_id=vn.id) }}" class="fw-bold text-decoration-none text-reset">{{ vn.title }}</a>
         <span class="small text-muted">{{ format_dt(vn.created_at) }}</span>
@@ -66,56 +99,286 @@
   const stopBtn = document.getElementById("btn-rec-stop");
   const timerEl = document.getElementById("rec-timer");
   const statusEl = document.getElementById("rec-status");
+  const stateEl = document.getElementById("rec-state");
   const titleEl = document.getElementById("voice-title");
+  const hintEl = document.querySelector(".voice-recorder-hint");
+  const cardEl = document.querySelector(".voice-recorder-card");
+  const canvas = document.getElementById("voice-waveform");
+  const rmsEl = document.getElementById("voice-rms");
+  const peakEl = document.getElementById("voice-peak");
+  const signalLabel = document.getElementById("voice-signal-label");
+  const levelFill = document.getElementById("voice-level-fill");
+  const levelMeter = document.querySelector(".voice-level-meter");
+  const sampleRateEl = document.getElementById("voice-sample-rate");
+  const downloadFallback = document.getElementById("voice-download-fallback");
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
   let recorder = null;
+  let activeStream = null;
+  let audioContext = null;
+  let analyser = null;
+  let timeData = null;
   let chunks = [];
   let startTime = 0;
   let intervalId = null;
+  let animationId = null;
+  let recordingFailed = false;
+  let fallbackUrl = null;
+
+  function setState(text, mode, hint) {
+    statusEl.textContent = text;
+    stateEl.classList.remove("is-recording", "is-saving", "is-error");
+    if (mode) stateEl.classList.add(mode);
+    if (hint) hintEl.textContent = hint;
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.max(1, Math.floor(rect.width));
+    const height = Math.max(1, Math.floor(rect.height));
+    if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
+      canvas.width = Math.floor(width * ratio);
+      canvas.height = Math.floor(height * ratio);
+      const context = canvas.getContext("2d");
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+    return { width, height, context: canvas.getContext("2d") };
+  }
+
+  function drawWaveform(samples, active) {
+    const { width, height, context: ctx } = resizeCanvas();
+    const mid = height / 2;
+    ctx.clearRect(0, 0, width, height);
+    ctx.strokeStyle = "rgba(100, 116, 139, 0.2)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let y = 1; y <= 3; y++) {
+      const lineY = (height * y) / 4;
+      ctx.moveTo(0, lineY);
+      ctx.lineTo(width, lineY);
+    }
+    ctx.stroke();
+
+    const gradient = ctx.createLinearGradient(0, 0, width, 0);
+    gradient.addColorStop(0, active ? "#34d399" : "#818cf8");
+    gradient.addColorStop(1, active ? "#22d3ee" : "#6366f1");
+    ctx.beginPath();
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = gradient;
+    const length = samples ? samples.length : 0;
+    const stride = Math.max(1, Math.floor(length / Math.max(1, width)));
+    for (let x = 0; x < width; x++) {
+      let sample = 0;
+      if (length) sample = samples[Math.min(length - 1, x * stride)] || 0;
+      const y = mid - sample * height * 0.43;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  function formatDb(value) {
+    return Number.isFinite(value) && value > -90 ? `${value.toFixed(1)} dBFS` : "−∞ dBFS";
+  }
+
+  function updateLevel() {
+    if (!analyser || !timeData) return;
+    const samples = timeData;
+    analyser.getFloatTimeDomainData(samples);
+    let sumSquares = 0;
+    let peak = 0;
+    for (const sample of samples) {
+      sumSquares += sample * sample;
+      peak = Math.max(peak, Math.abs(sample));
+    }
+    const rms = Math.sqrt(sumSquares / samples.length);
+    const rmsDb = rms > 0 ? 20 * Math.log10(rms) : -Infinity;
+    const peakDb = peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+    const detected = rmsDb > -48;
+    const level = Math.max(0, Math.min(100, ((Math.max(-60, rmsDb) + 60) / 60) * 100));
+
+    rmsEl.textContent = formatDb(rmsDb);
+    peakEl.textContent = formatDb(peakDb);
+    levelFill.style.width = `${level}%`;
+    levelMeter.setAttribute("aria-valuenow", String(Math.round(level)));
+    signalLabel.textContent = detected ? "Voice signal detected" : "Listening for voice";
+    signalLabel.classList.toggle("has-signal", detected);
+    signalLabel.classList.toggle("is-hot", peakDb > -1);
+    if (peakDb > -1) signalLabel.textContent = "Peak is clipping";
+    drawWaveform(samples, detected);
+    animationId = requestAnimationFrame(updateLevel);
+  }
+
+  function stopVisualizer() {
+    if (animationId) cancelAnimationFrame(animationId);
+    animationId = null;
+    analyser = null;
+    timeData = null;
+    if (audioContext && audioContext.state !== "closed") audioContext.close().catch(() => {});
+    audioContext = null;
+    rmsEl.textContent = "— dBFS";
+    peakEl.textContent = "— dBFS";
+    levelFill.style.width = "0%";
+    levelMeter.setAttribute("aria-valuenow", "0");
+    signalLabel.textContent = "No signal";
+    signalLabel.classList.remove("has-signal");
+    signalLabel.classList.remove("is-hot");
+    sampleRateEl.textContent = "Waiting for microphone";
+    drawWaveform(null, false);
+  }
+
+  function startVisualizer(stream) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return false;
+    try {
+      audioContext = new AudioContextClass();
+      const source = audioContext.createMediaStreamSource(stream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.7;
+      timeData = new Float32Array(analyser.fftSize);
+      source.connect(analyser);
+      audioContext.resume().catch(() => {});
+      sampleRateEl.textContent = `${(audioContext.sampleRate / 1000).toFixed(1)} kHz · microphone active`;
+      updateLevel();
+      return true;
+    } catch (_) {
+      stopVisualizer();
+      return false;
+    }
+  }
+
+  function extensionFor(mimeType) {
+    if (mimeType.includes("ogg")) return "ogg";
+    if (mimeType.includes("mp4") || mimeType.includes("m4a")) return "m4a";
+    if (mimeType.includes("wav")) return "wav";
+    return "webm";
+  }
+
+  function offerDownload(blob, mimeType) {
+    if (fallbackUrl) URL.revokeObjectURL(fallbackUrl);
+    fallbackUrl = URL.createObjectURL(blob);
+    downloadFallback.href = fallbackUrl;
+    downloadFallback.download = `voice-recording.${extensionFor(mimeType)}`;
+    downloadFallback.classList.remove("d-none");
+  }
+
+  function updateTimer() {
+    const seconds = Math.floor((Date.now() - startTime) / 1000);
+    const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+    const ss = String(seconds % 60).padStart(2, "0");
+    timerEl.textContent = `${mm}:${ss}`;
+  }
+
+  drawWaveform(null, false);
+  window.addEventListener("resize", () => {
+    if (!analyser) drawWaveform(null, false);
+  });
+
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    startBtn.disabled = true;
+    setState("Unavailable", "is-error", "This browser does not support microphone recording.");
+  }
 
   startBtn.addEventListener("click", async () => {
+    let stream = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      recorder = new MediaRecorder(stream);
+      downloadFallback.classList.add("d-none");
+      if (fallbackUrl) URL.revokeObjectURL(fallbackUrl);
+      fallbackUrl = null;
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        throw new Error("Microphone recording is not supported by this browser.");
+      }
+      startBtn.disabled = true;
+      setState("Connecting", null, "Connecting to your microphone…");
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      activeStream = stream;
+
+      const mimeTypes = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"];
+      const supportedType = typeof MediaRecorder.isTypeSupported === "function"
+        ? mimeTypes.find((type) => MediaRecorder.isTypeSupported(type))
+        : undefined;
+      recorder = new MediaRecorder(stream, supportedType ? { mimeType: supportedType } : undefined);
       chunks = [];
+      recordingFailed = false;
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
       recorder.onstop = async () => {
         clearInterval(intervalId);
-        stream.getTracks().forEach((t) => t.stop());
-        const duration = Math.round((Date.now() - startTime) / 1000);
-        const blob = new Blob(chunks, { type: "audio/webm" });
+        if (activeStream) activeStream.getTracks().forEach((track) => track.stop());
+        activeStream = null;
+        stopVisualizer();
+        if (recordingFailed) return;
+        const duration = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+        const mimeType = recorder.mimeType || supportedType || "audio/webm";
+        const blob = new Blob(chunks, { type: mimeType });
         const formData = new FormData();
-        formData.append("audio", blob, "recording.webm");
+        formData.append("audio", blob, `recording.${extensionFor(mimeType)}`);
         formData.append("title", titleEl.value.trim());
         formData.append("duration", String(duration));
 
-        statusEl.textContent = "Saving recording...";
-        const res = await fetch("{{ url_for('notes.upload_voice_note') }}", {
-          method: "POST",
-          headers: { "X-CSRF-Token": csrf },
-          body: formData,
-        });
-        if (res.ok) {
-          window.location.reload();
-        } else {
-          statusEl.textContent = "Failed to save recording.";
+        setState("Saving", "is-saving", "Saving audio to this workspace…");
+        try {
+          const res = await fetch("{{ url_for('notes.upload_voice_note') }}", {
+            method: "POST",
+            headers: { "X-CSRF-Token": csrf },
+            body: formData,
+          });
+          let result = null;
+          try {
+            result = await res.json();
+          } catch (_) {}
+          if (res.ok && result?.ok) {
+            window.location.reload();
+            return;
+          }
+          const message = result?.error || (res.redirected
+            ? "The workspace redirected the upload. Refresh the page and try again."
+            : `Could not save this recording (HTTP ${res.status}). You can download the audio below.`);
+          offerDownload(blob, mimeType);
+          setState("Save failed", "is-error", message);
+          startBtn.disabled = false;
+        } catch (_) {
+          offerDownload(blob, mimeType);
+          setState("Save failed", "is-error", "Could not reach the workspace. Your recording was not saved.");
+          startBtn.disabled = false;
         }
       };
 
+      recorder.onerror = () => {
+        recordingFailed = true;
+        clearInterval(intervalId);
+        cardEl.classList.remove("is-recording");
+        if (activeStream) activeStream.getTracks().forEach((track) => track.stop());
+        activeStream = null;
+        stopVisualizer();
+        setState("Recording error", "is-error", "The browser could not continue this recording.");
+        stopBtn.disabled = true;
+        startBtn.disabled = false;
+      };
       recorder.start();
       startTime = Date.now();
-      startBtn.disabled = true;
       stopBtn.disabled = false;
-      statusEl.textContent = "Recording...";
-      intervalId = setInterval(() => {
-        const sec = Math.floor((Date.now() - startTime) / 1000);
-        const mm = String(Math.floor(sec / 60)).padStart(2, "0");
-        const ss = String(sec % 60).padStart(2, "0");
-        timerEl.textContent = `${mm}:${ss}`;
-      }, 500);
+      cardEl.classList.add("is-recording");
+      setState("Recording", "is-recording", "Speak naturally. Your live input level is shown below.");
+      intervalId = setInterval(updateTimer, 250);
+      timerEl.textContent = "00:00";
+      if (!startVisualizer(stream)) {
+        sampleRateEl.textContent = "Live meter unavailable";
+      }
     } catch (err) {
-      statusEl.textContent = "Microphone access denied or unavailable.";
+      if (stream) stream.getTracks().forEach((track) => track.stop());
+      activeStream = null;
+      stopVisualizer();
+      startBtn.disabled = false;
+      const message = err?.name === "NotAllowedError"
+        ? "Microphone access was blocked. Allow access in your browser and try again."
+        : "Microphone unavailable. Check that it is connected and not in use by another app.";
+      setState("Mic unavailable", "is-error", message);
     }
   });
 
@@ -123,6 +386,8 @@
     if (recorder && recorder.state !== "inactive") {
       recorder.stop();
       stopBtn.disabled = true;
+      cardEl.classList.remove("is-recording");
+      setState("Finishing", "is-saving", "Finishing the audio file…");
     }
   });
 })();

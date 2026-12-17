@@ -7,9 +7,10 @@ markdown>=3.6
 bleach>=6.1.0
 pytest>=8.0.0
 # Optional image/document processing (uncomment if needed):
-# Pillow>=10.2.0
-# python-docx>=1.1.0
-# openpyxl>=3.1.2
+Pillow>=10.2.0
+python-docx>=1.1.0
+openpyxl>=3.1.2
 # Optional local speech-to-text (uncomment if installed locally):
-# SpeechRecognition>=3.10.4
-# faster-whisper>=1.0.0
+SpeechRecognition>=3.10.4
+faster-whisper>=1.0.0
+av<19  # faster-whisper currently passes a PyAV 18-only metadata_errors argument

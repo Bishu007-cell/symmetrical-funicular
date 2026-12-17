@@ -1,36 +1,45 @@
 {% extends "base.html" %}
+{% from 'components/_custom_choice.html' import custom_choice %}
 {% block title %}Notes - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 notes-heading">
   <div>
     <h4 class="fw-bold mb-0"><i class="bi bi-journal-text text-primary me-2"></i>Smart Notes</h4>
     <p class="text-muted small mb-0">Markdown, voice recordings, images, and attachments</p>
   </div>
-  <div class="nf-scroll-tabs">
+  <div class="notes-toolbar">
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newNoteModal"><i class="bi bi-plus-lg me-1"></i>New Note</button>
     <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#newFolderModal"><i class="bi bi-folder-plus me-1"></i>Folder</button>
     <a href="{{ url_for('notes.voice_notes_view') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-mic me-1"></i>Voice</a>
-    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newNoteModal"><i class="bi bi-plus-lg me-1"></i>New Note</button>
   </div>
 </div>
 
-<!-- Mobile-First Swipeable Views & Folders -->
+<!-- Compact mobile view and folder menus -->
 <div class="d-lg-none mb-3">
-  <div class="nf-scroll-tabs mb-2">
-    <a href="{{ url_for('notes.list_notes') }}" class="btn btn-sm {% if view_filter == 'all' and not selected_folder_id %}btn-dark{% else %}btn-outline-secondary{% endif %}">All Notes</a>
-    <a href="{{ url_for('notes.list_notes', view='favorites') }}" class="btn btn-sm {% if view_filter == 'favorites' %}btn-dark{% else %}btn-outline-secondary{% endif %}"><i class="bi bi-star me-1"></i>Favorites</a>
-    <a href="{{ url_for('notes.list_notes', view='archived') }}" class="btn btn-sm {% if view_filter == 'archived' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Archived</a>
-    <a href="{{ url_for('notes.list_notes', view='trash') }}" class="btn btn-sm {% if view_filter == 'trash' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Trash</a>
+  <div class="notes-mobile-filters">
+    <div class="dropdown notes-mobile-dropdown">
+      <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        {% if view_filter == 'favorites' %}Favorites{% elif view_filter == 'archived' %}Archived{% elif view_filter == 'trash' %}Trash{% else %}All Notes{% endif %}
+      </button>
+      <ul class="dropdown-menu w-100 shadow">
+        {% for key, label in [('all', 'All Notes'), ('favorites', 'Favorites'), ('archived', 'Archived'), ('trash', 'Trash')] %}
+        <li><a class="dropdown-item {% if view_filter == key %}active{% endif %}" href="{{ url_for('notes.list_notes', view=key) }}">{{ label }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="dropdown notes-mobile-dropdown">
+      {% set folder_label = namespace(value='All Folders') %}
+      {% for f in folders %}{% if selected_folder_id == f.id %}{% set folder_label.value = f.name %}{% endif %}{% endfor %}
+      <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start" type="button" data-bs-toggle="dropdown" aria-expanded="false">{{ folder_label.value }}</button>
+      <ul class="dropdown-menu w-100 shadow">
+        <li><a class="dropdown-item {% if not selected_folder_id %}active{% endif %}" href="{{ url_for('notes.list_notes') }}">All Folders</a></li>
+        {% for f in folders %}
+        <li><a class="dropdown-item {% if selected_folder_id == f.id %}active{% endif %}" href="{{ url_for('notes.list_notes', folder_id=f.id) }}">{{ f.name }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
   </div>
-  {% if folders %}
-  <div class="nf-scroll-tabs">
-    {% for f in folders %}
-    <a href="{{ url_for('notes.list_notes', folder_id=f.id) }}" class="btn btn-sm {% if selected_folder_id == f.id %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-      <i class="bi {{ f.icon }} me-1"></i>{{ f.name }}
-    </a>
-    {% endfor %}
-  </div>
-  {% endif %}
 </div>
 
 <div class="row g-3">
@@ -68,22 +77,19 @@
 
   <!-- Notes Grid -->
   <div class="col-lg-9">
-    <form class="nf-card p-2 mb-3 d-flex flex-wrap gap-2" method="GET" action="{{ url_for('notes.list_notes') }}">
-      <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm flex-grow-1" style="min-width: 170px;" placeholder="Search note titles, content, transcripts...">
-      <select name="type" class="form-select form-select-sm" style="width: auto;">
-        <option value="">All Types</option>
-        {% for val, label in note_types %}
-        <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-      <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+    <form class="nf-card p-2 mb-3 notes-filter" method="GET" action="{{ url_for('notes.list_notes') }}">
+      <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm notes-search" placeholder="Search notes...">
+      {% set type_label = namespace(value='All Types') %}
+      {% for val, label in note_types %}{% if selected_type == val %}{% set type_label.value = label %}{% endif %}{% endfor %}
+      <div class="notes-type-filter"><label class="visually-hidden" for="type-choice">Note type</label>{{ custom_choice('type', note_types, selected_type, type_label.value, include_none=true, none_label='All Types') }}</div>
+      <button type="submit" class="btn btn-sm btn-primary notes-filter-button"><i class="bi bi-funnel me-1"></i>Filter Notes</button>
     </form>
 
     {% if notes %}
     <div class="row g-3">
       {% for n in notes %}
       <div class="col-md-6 col-xl-4">
-        <div class="nf-card p-3 h-100 d-flex flex-column note-label-{{ n.color_label }}">
+        <div class="nf-card p-3 h-100 d-flex flex-column note-card note-label-{{ n.color_label }}">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <a href="{{ url_for('notes.view_note', note_id=n.id) }}" class="fw-bold fs-6 text-decoration-none text-reset text-truncate">{{ n.title }}</a>
             <div class="d-flex gap-1 flex-shrink-0">
@@ -111,7 +117,7 @@
           </div>
           {% endif %}
 
-          <div class="d-flex justify-content-between align-items-center pt-2 border-top small text-muted gap-2">
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top small text-muted gap-2 note-card-footer">
             <span class="text-truncate">{{ format_dt(n.updated_at) }}</span>
             <div class="d-flex gap-2 flex-shrink-0">
               {% if n.is_trashed %}
@@ -159,45 +165,28 @@
             <input type="text" name="title" class="form-control" required placeholder="Give your note a clear title...">
           </div>
           <div class="col-md-4">
-            <label class="form-label small fw-semibold">Note Type</label>
-            <select name="note_type" class="form-select">
-              {% for val, label in note_types %}
-              <option value="{{ val }}">{{ label }}</option>
-              {% endfor %}
-            </select>
+            <label class="form-label small fw-semibold" for="note_type-choice">Note Type</label>
+            {{ custom_choice('note_type', note_types, 'plain', 'Plain Text') }}
           </div>
           <div class="col-12">
             <label class="form-label small fw-semibold">Content (Markdown supported)</label>
             <textarea name="content" rows="7" class="form-control font-monospace" placeholder="Write your thoughts, meeting points, or Markdown..."></textarea>
           </div>
           <div class="col-6 col-md-4">
-            <label class="form-label small fw-semibold">Folder</label>
-            <select name="folder_id" class="form-select form-select-sm">
-              <option value="">None</option>
-              {% for f in folders %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}
-            </select>
+            <label class="form-label small fw-semibold" for="folder_id-choice">Folder</label>
+            {{ custom_choice('folder_id', folders, '', 'None', 'id', 'name', true) }}
           </div>
           <div class="col-6 col-md-4">
-            <label class="form-label small fw-semibold">Color Label</label>
-            <select name="color_label" class="form-select form-select-sm">
-              <option value="default">Default</option>
-              <option value="indigo">Indigo</option>
-              <option value="emerald">Emerald</option>
-              <option value="amber">Amber</option>
-              <option value="rose">Rose</option>
-              <option value="sky">Sky</option>
-            </select>
+            <label class="form-label small fw-semibold" for="color_label-choice">Color Label</label>
+            {{ custom_choice('color_label', [('default', 'Default'), ('indigo', 'Indigo'), ('emerald', 'Emerald'), ('amber', 'Amber'), ('rose', 'Rose'), ('sky', 'Sky')], 'default', 'Default') }}
           </div>
           <div class="col-12 col-md-4">
             <label class="form-label small fw-semibold">Tags</label>
             <input type="text" name="tags" class="form-control form-control-sm" placeholder="ideas, work, urgent">
           </div>
           <div class="col-md-6">
-            <label class="form-label small fw-semibold">Link to Project</label>
-            <select name="project_id" class="form-select form-select-sm">
-              <option value="">None</option>
-              {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
-            </select>
+            <label class="form-label small fw-semibold" for="project_id-choice">Link to Project</label>
+            {{ custom_choice('project_id', projects, '', 'None', 'id', 'name', true) }}
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">Attach Image or Document</label>

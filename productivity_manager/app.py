@@ -134,6 +134,7 @@ def create_app(config_object: type[Config] = Config, start_jobs: bool = True) ->
         if (
             request.method == "GET"
             and request.path not in ("/", "/lock", "/favicon.ico", "/sw.js")
+            and not request.path.startswith("/.well-known/")
             and not request.path.startswith("/reminders/api/")
             and not request.path.startswith("/static/")
             and request.headers.get("X-Requested-With") != "XMLHttpRequest"

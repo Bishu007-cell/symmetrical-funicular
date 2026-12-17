@@ -1,0 +1,20 @@
+{% macro custom_choice(name, options, selected, selected_label, value_attr=None, label_attr=None, include_none=False, none_label='None', control_id=None) %}
+{% set choice_id = control_id or name %}
+<div class="dropdown nf-custom-choice" data-nf-custom-choice>
+  <input type="hidden" name="{{ name }}" value="{{ selected }}" data-choice-input>
+  <button id="{{ choice_id }}-choice" class="form-select form-select-sm text-start nf-custom-choice-toggle" type="button" data-bs-toggle="dropdown" aria-haspopup="listbox" aria-expanded="false">
+    <span data-choice-label>{{ selected_label }}</span>
+  </button>
+  <ul class="dropdown-menu w-100 nf-custom-choice-menu shadow-sm" role="listbox" aria-labelledby="{{ choice_id }}-choice">
+    {% if include_none %}
+    <li><button type="button" class="dropdown-item {% if not selected %}active{% endif %}" data-choice-value="" role="option" aria-selected="{{ 'true' if not selected else 'false' }}">{{ none_label }}</button></li>
+    {% endif %}
+    {% for option in options %}
+      {% if value_attr %}{% set option_value = option[value_attr] %}{% set option_label = option[label_attr] %}
+      {% elif option is string %}{% set option_value = option %}{% set option_label = option %}
+      {% else %}{% set option_value = option[0] %}{% set option_label = option[1] %}{% endif %}
+    <li><button type="button" class="dropdown-item {% if option_value|string == selected|string %}active{% endif %}" data-choice-value="{{ option_value }}" role="option" aria-selected="{{ 'true' if option_value|string == selected|string else 'false' }}">{{ option_label }}</button></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endmacro %}

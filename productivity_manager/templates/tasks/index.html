@@ -1,13 +1,14 @@
 {% extends "base.html" %}
+{% from 'components/_custom_choice.html' import custom_choice %}
 {% block title %}Tasks - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 tasks-heading">
   <div>
     <h4 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>Tasks</h4>
     <p class="text-muted small mb-0">Manage priorities, deadlines, Kanban status, and focus timers</p>
   </div>
-  <div class="d-flex flex-wrap gap-2">
+  <div class="d-flex flex-wrap gap-2 tasks-toolbar">
     <div class="btn-group btn-group-sm" role="group">
       <a href="{{ url_for('tasks.list_tasks', view=view, layout='list') }}" class="btn {% if layout == 'list' %}btn-primary{% else %}btn-outline-secondary{% endif %}"><i class="bi bi-list-ul me-1"></i>List</a>
       <a href="{{ url_for('tasks.list_tasks', view=view, layout='kanban') }}" class="btn {% if layout == 'kanban' %}btn-primary{% else %}btn-outline-secondary{% endif %}"><i class="bi bi-kanban me-1"></i>Kanban</a>
@@ -16,11 +17,24 @@
   </div>
 </div>
 
-<!-- View Tabs -->
-<div class="nf-scroll-tabs mb-3">
+<!-- Desktop View Tabs -->
+<div class="nf-scroll-tabs mb-3 tasks-view-tabs d-none d-lg-flex">
   {% for vkey, vlabel in [('all','All Tasks'), ('my_day','My Day'), ('inbox','Inbox'), ('upcoming','Upcoming'), ('overdue','Overdue'), ('priority','Priority'), ('completed','Completed')] %}
   <a href="{{ url_for('tasks.list_tasks', view=vkey, layout=layout) }}" class="btn btn-sm {% if view == vkey %}btn-dark{% else %}btn-outline-secondary{% endif %}">{{ vlabel }}</a>
   {% endfor %}
+</div>
+
+<!-- Compact Mobile View Picker -->
+<div class="dropdown tasks-mobile-view mb-3 d-lg-none">
+  <button class="btn btn-outline-primary dropdown-toggle w-100 text-start" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+    <i class="bi bi-funnel me-2"></i>
+    {% if view == 'my_day' %}My Day{% elif view == 'inbox' %}Inbox{% elif view == 'upcoming' %}Upcoming{% elif view == 'overdue' %}Overdue{% elif view == 'priority' %}Priority{% elif view == 'completed' %}Completed{% else %}All Tasks{% endif %}
+  </button>
+  <ul class="dropdown-menu w-100 shadow">
+    {% for vkey, vlabel in [('all','All Tasks'), ('my_day','My Day'), ('inbox','Inbox'), ('upcoming','Upcoming'), ('overdue','Overdue'), ('priority','Priority'), ('completed','Completed')] %}
+    <li><a class="dropdown-item {% if view == vkey %}active{% endif %}" href="{{ url_for('tasks.list_tasks', view=vkey, layout=layout) }}">{{ vlabel }}</a></li>
+    {% endfor %}
+  </ul>
 </div>
 
 {% if layout == 'kanban' %}
@@ -53,7 +67,7 @@
 {% else %}
 <div class="nf-card">
   {% if tasks %}
-  <div class="table-responsive">
+  <div class="table-responsive d-none d-md-block">
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
@@ -100,6 +114,32 @@
       </tbody>
     </table>
   </div>
+  <div class="tasks-mobile-list d-md-none p-2">
+    {% for t in tasks %}
+    <article class="nf-card task-mobile-card p-3 mb-2">
+      <div class="d-flex align-items-start gap-2">
+        <form method="POST" action="{{ url_for('tasks.toggle_complete', task_id=t.id) }}" class="m-0 pt-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm {% if t.status == 'Completed' %}btn-success{% else %}btn-outline-secondary{% endif %}" aria-label="Mark {{ t.title }} complete"><i class="bi bi-check"></i></button>
+        </form>
+        <div class="flex-grow-1 min-w-0">
+          <a href="{{ url_for('tasks.detail_task', task_id=t.id) }}" class="fw-semibold text-decoration-none text-reset task-mobile-title">{{ t.title }}</a>
+          {% if t.subtasks %}<div class="small text-muted mt-1">{{ t.subtasks|selectattr('is_completed')|list|length }}/{{ t.subtasks|length }} subtasks</div>{% endif %}
+        </div>
+        <form method="POST" action="{{ url_for('tasks.timer_start', task_id=t.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-primary" title="Start Timer" aria-label="Start timer for {{ t.title }}"><i class="bi bi-play-fill"></i></button>
+        </form>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-2 ms-5">
+        <span class="badge text-bg-{{ 'danger' if t.priority == 'Critical' else ('warning' if t.priority == 'High' else 'secondary') }}">{{ t.priority }}</span>
+        <span class="badge text-bg-light border text-dark">{{ t.status }}</span>
+        {% if t.due_date %}<span class="small {% if t.due_date < today and t.status != 'Completed' %}text-danger fw-semibold{% else %}text-muted{% endif %}"><i class="bi bi-calendar-event me-1"></i>{{ t.due_date }}</span>{% endif %}
+        {% if t.project %}<span class="small text-muted text-truncate">{{ t.project.name }}</span>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
   {% else %}
   <div class="p-5 text-center text-muted">
     <i class="bi bi-check2-all fs-1 d-block mb-2"></i>
@@ -130,23 +170,16 @@
             <textarea name="description" rows="3" class="form-control"></textarea>
           </div>
           <div class="col-md-4">
-            <label class="form-label small">Status</label>
-            <select name="status" class="form-select form-select-sm">
-              {% for s in statuses %}<option value="{{ s }}" {% if s == 'Not Started' %}selected{% endif %}>{{ s }}</option>{% endfor %}
-            </select>
+            <label class="form-label small" for="status-choice">Status</label>
+            {{ custom_choice('status', statuses, 'Not Started', 'Not Started') }}
           </div>
           <div class="col-md-4">
-            <label class="form-label small">Priority</label>
-            <select name="priority" class="form-select form-select-sm">
-              {% for pr in priorities %}<option value="{{ pr }}" {% if pr == 'Medium' %}selected{% endif %}>{{ pr }}</option>{% endfor %}
-            </select>
+            <label class="form-label small" for="task-priority-choice">Priority</label>
+            {{ custom_choice('priority', priorities, 'Medium', 'Medium', control_id='task-priority') }}
           </div>
           <div class="col-md-4">
-            <label class="form-label small">Project</label>
-            <select name="project_id" class="form-select form-select-sm">
-              <option value="">None</option>
-              {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
-            </select>
+            <label class="form-label small" for="project_id-choice">Project</label>
+            {{ custom_choice('project_id', projects, '', 'None', 'id', 'name', true) }}
           </div>
           <div class="col-md-4">
             <label class="form-label small">Due Date</label>

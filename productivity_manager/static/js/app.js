@@ -5,6 +5,56 @@
 
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
+  // Automatically dismiss transient feedback alerts.
+  document.querySelectorAll(".alert[data-auto-dismiss]").forEach((alert) => {
+    const delay = Number(alert.dataset.autoDismiss) || 6000;
+    const timer = window.setTimeout(() => {
+      if (alert.isConnected && window.bootstrap) {
+        bootstrap.Alert.getOrCreateInstance(alert).close();
+      }
+    }, delay);
+    alert.addEventListener("close.bs.alert", () => window.clearTimeout(timer), { once: true });
+  });
+
+  // Remember desktop sidebar preference between page loads.
+  const shell = document.querySelector(".nf-shell");
+  const sidebarToggles = document.querySelectorAll(".nf-sidebar-toggle");
+  const sidebarStorageKey = "nf_sidebar_collapsed";
+  if (shell && sidebarToggles.length) {
+    try {
+      if (localStorage.getItem(sidebarStorageKey) === "true") {
+        shell.classList.add("nf-sidebar-collapsed");
+      }
+    } catch (_) {}
+
+    const syncSidebarToggle = () => {
+      const collapsed = shell.classList.contains("nf-sidebar-collapsed");
+      sidebarToggles.forEach((toggle) => {
+        const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+        toggle.setAttribute("aria-label", label);
+        toggle.setAttribute("title", label);
+        toggle.setAttribute("aria-expanded", String(!collapsed));
+        const icon = toggle.querySelector("i");
+        if (icon) icon.className = `bi ${collapsed ? "bi-chevron-right" : "bi-chevron-left"}`;
+      });
+      document.querySelectorAll("aside.nf-sidebar .nf-nav-link").forEach((link) => {
+        if (collapsed) link.title = link.textContent.trim();
+        else link.removeAttribute("title");
+      });
+    };
+
+    sidebarToggles.forEach((toggle) => {
+      toggle.addEventListener("click", () => {
+        shell.classList.toggle("nf-sidebar-collapsed");
+        try {
+          localStorage.setItem(sidebarStorageKey, String(shell.classList.contains("nf-sidebar-collapsed")));
+        } catch (_) {}
+        syncSidebarToggle();
+      });
+    });
+    syncSidebarToggle();
+  }
+
   // 0. Register Service Worker for Mobile & Desktop System Notifications
   let swRegistration = null;
   if ("serviceWorker" in navigator) {
@@ -161,6 +211,26 @@
   }
 
   document.addEventListener("click", async function (e) {
+    const choiceOption = e.target.closest("[data-choice-value]");
+    if (choiceOption) {
+      const choice = choiceOption.closest("[data-nf-custom-choice]");
+      if (choice) {
+        const valueInput = choice.querySelector("[data-choice-input]");
+        const label = choice.querySelector("[data-choice-label]");
+        if (valueInput) valueInput.value = choiceOption.dataset.choiceValue;
+        if (label) label.textContent = choiceOption.textContent.trim();
+        choice.querySelectorAll("[data-choice-value]").forEach((option) => {
+          const selected = option === choiceOption;
+          option.classList.toggle("active", selected);
+          option.setAttribute("aria-selected", String(selected));
+        });
+        const toggle = choice.querySelector("[data-bs-toggle='dropdown']");
+        if (toggle && window.bootstrap) {
+          bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+        }
+      }
+    }
+
     const readBtn = e.target.closest(".nf-mark-read");
     if (readBtn) {
       e.preventDefault();

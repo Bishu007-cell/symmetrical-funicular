@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'components/_custom_choice.html' import custom_choice %}
 {% block title %}{{ task.title }} - Tasks{% endblock %}
 
 {% block content %}
@@ -27,23 +28,16 @@
           <textarea name="description" rows="4" class="form-control">{{ task.description }}</textarea>
         </div>
         <div class="col-md-4">
-          <label class="form-label small">Status</label>
-          <select name="status" class="form-select form-select-sm">
-            {% for s in statuses %}<option value="{{ s }}" {% if task.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-          </select>
+          <label class="form-label small" for="status-choice">Status</label>
+          {{ custom_choice('status', statuses, task.status, task.status) }}
         </div>
         <div class="col-md-4">
-          <label class="form-label small">Priority</label>
-          <select name="priority" class="form-select form-select-sm">
-            {% for pr in priorities %}<option value="{{ pr }}" {% if task.priority == pr %}selected{% endif %}>{{ pr }}</option>{% endfor %}
-          </select>
+          <label class="form-label small" for="task-priority-choice">Priority</label>
+          {{ custom_choice('priority', priorities, task.priority, task.priority, control_id='task-priority') }}
         </div>
         <div class="col-md-4">
-          <label class="form-label small">Project</label>
-          <select name="project_id" class="form-select form-select-sm">
-            <option value="">None</option>
-            {% for p in projects %}<option value="{{ p.id }}" {% if task.project_id == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
-          </select>
+          <label class="form-label small" for="project_id-choice">Project</label>
+          {{ custom_choice('project_id', projects, task.project_id or '', task.project.name if task.project else 'None', 'id', 'name', true) }}
         </div>
         <div class="col-md-3">
           <label class="form-label small">Start Date</label>

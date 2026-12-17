@@ -42,7 +42,15 @@ def index():
     with db_session() as db:
         state = load_recovery_state(db)
         preferred = state["preferred_view"] or "/dashboard"
-        if preferred == "/":
+        # Recovery state can contain browser discovery URLs (for example Chrome's
+        # /.well-known/appspecific/com.chrome.devtools.json probe), which are not
+        # application pages. Only restore a local app path.
+        if (
+            not preferred.startswith("/")
+            or preferred.startswith("//")
+            or preferred == "/"
+            or preferred.startswith(("/.well-known/", "/static/"))
+        ):
             preferred = "/dashboard"
     return redirect(preferred)
 

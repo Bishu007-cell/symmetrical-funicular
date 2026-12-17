@@ -73,6 +73,7 @@ class Config:
     DEFAULT_DATE_FORMAT = "%Y-%m-%d"
     DEFAULT_TIME_FORMAT = "%H:%M"
     DEFAULT_BACKUP_RETENTION = 14
+    VOICE_TRANSCRIPTION_LANGUAGE = os.environ.get("PRODUCTIVITY_VOICE_LANGUAGE", "auto")
 
 
 class TestConfig(Config):

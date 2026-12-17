@@ -22,11 +22,7 @@
   </aside>
 
   <!-- Mobile Offcanvas Sidebar -->
-  <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel" style="width: 260px;">
-    <div class="offcanvas-header border-bottom py-2">
-      <h6 class="offcanvas-title fw-bold" id="mobileSidebarLabel">{{ app_name }}</h6>
-      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-    </div>
+  <div class="offcanvas offcanvas-start nf-mobile-sidebar" tabindex="-1" id="mobileSidebar" aria-label="Main navigation">
     <div class="offcanvas-body p-0">
       {% include 'components/_sidebar.html' %}
     </div>
@@ -101,7 +97,7 @@
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           {% for category, message in messages %}
-            <div class="alert alert-{{ category }} alert-dismissible fade show py-2" role="alert">
+            <div class="alert alert-{{ category }} alert-dismissible fade show py-2" role="alert" data-auto-dismiss="{{ 6000 if category in ('success', 'info') else 10000 }}">
               {{ message }}
               <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>

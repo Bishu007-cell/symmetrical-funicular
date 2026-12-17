@@ -1,10 +1,19 @@
 {% set p = request.path %}
-<a href="{{ url_for('dashboard.dashboard_view') }}" class="nf-brand gap-2">
-  <i class="bi bi-layers-fill text-primary"></i>
-  <span class="text-truncate">{{ app_name }}</span>
-</a>
+<div class="nf-sidebar-inner">
+  <div class="nf-brand">
+    <a href="{{ url_for('dashboard.dashboard_view') }}" class="nf-brand-link">
+      <span class="nf-brand-mark"><i class="bi bi-layers-fill"></i></span>
+      <span class="text-truncate">{{ app_name }}</span>
+    </a>
+    <button type="button" class="nf-sidebar-close d-lg-none" data-bs-dismiss="offcanvas" aria-label="Close navigation">
+      <i class="bi bi-x-lg"></i>
+    </button>
+    <button type="button" class="nf-sidebar-toggle d-none d-lg-grid" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+      <i class="bi bi-layout-sidebar-inset"></i>
+    </button>
+  </div>
 
-<div class="pb-4">
+<div class="nf-sidebar-menu pb-4">
   <div class="nf-nav-group-label">Workspace</div>
   <a href="{{ url_for('dashboard.dashboard_view') }}" class="nf-nav-link {% if p.startswith('/dashboard') %}active{% endif %}">
     <i class="bi bi-speedometer2"></i><span>Dashboard</span>
@@ -61,4 +70,5 @@
   <a href="{{ url_for('settings.settings_view') }}" class="nf-nav-link {% if p.startswith('/settings') %}active{% endif %}">
     <i class="bi bi-gear"></i><span>Settings</span>
   </a>
+</div>
 </div>

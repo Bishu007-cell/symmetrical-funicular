@@ -2,31 +2,24 @@
 {% block title %}Dashboard - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 dashboard-heading">
   <div>
     <h3 class="mb-0 fw-bold">Welcome back, {{ current_user.display_name if current_user else 'Owner' }}</h3>
     <p class="text-muted small mb-0">{{ today.strftime('%A, %B %d, %Y') }} &middot; Local SQLite Workspace</p>
   </div>
-  <div class="nf-scroll-tabs">
-    <a href="{{ url_for('notes.list_notes') }}#newNoteModal" data-bs-toggle="modal" data-bs-target="#quickCaptureModal" class="btn btn-primary btn-sm"><i class="bi bi-lightning-charge me-1"></i>Quick Capture</a>
-    <a href="{{ url_for('notes.voice_notes_view') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-mic me-1"></i>Voice Note</a>
-    <a href="{{ url_for('journal.list_entries') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-book me-1"></i>Journal</a>
-    <a href="{{ url_for('attachments.list_attachments') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-upload me-1"></i>Upload</a>
-  </div>
 </div>
 
 <!-- Quick Action Bar -->
-<div class="nf-card p-3 mb-4">
-  <div class="small fw-semibold text-muted mb-2 d-lg-none">Quick Actions</div>
-  <div class="nf-scroll-tabs align-items-center">
-    <span class="small fw-semibold text-muted me-2 d-none d-lg-inline">Quick Actions:</span>
+<div class="nf-card p-3 mb-4 dashboard-actions dashboard-mobile-secondary">
+  <div class="small fw-semibold text-muted mb-2">Create or open</div>
+  <div class="dashboard-action-grid">
     <a href="{{ url_for('notes.list_notes') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-journal-plus me-1"></i>New Note</a>
-    <a href="{{ url_for('tasks.list_tasks') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-square me-1"></i>New Task</a>
-    <a href="{{ url_for('reminders.list_reminders') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-alarm me-1"></i>New Reminder</a>
-    <a href="{{ url_for('projects.list_projects') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-kanban me-1"></i>New Project</a>
-    <a href="{{ url_for('notes.voice_notes_view') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-mic me-1"></i>Record Voice</a>
+    <a href="{{ url_for('tasks.list_tasks') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-square me-1"></i>Tasks</a>
+    <a href="{{ url_for('reminders.list_reminders') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-alarm me-1"></i>Reminders</a>
+    <a href="{{ url_for('projects.list_projects') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-kanban me-1"></i>Projects</a>
+    <a href="{{ url_for('notes.voice_notes_view') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-mic me-1"></i>Voice Note</a>
     <a href="{{ url_for('attachments.list_attachments') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-paperclip me-1"></i>Upload File</a>
-    <a href="{{ url_for('journal.list_entries') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pen me-1"></i>Write Journal</a>
+    <a href="{{ url_for('journal.list_entries') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pen me-1"></i>Journal</a>
   </div>
 </div>
 
@@ -67,12 +60,12 @@
   <!-- Left Column -->
   <div class="col-lg-8 d-flex flex-column gap-4">
     <!-- Weekly Progress Chart -->
-    <div class="nf-card p-3">
+    <div class="nf-card p-3 dashboard-mobile-secondary">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-line me-2 text-primary"></i>Weekly Progress</h6>
         <a href="{{ url_for('analytics.analytics_view') }}" class="small text-decoration-none">Full Analytics</a>
       </div>
-      <div style="height: 220px;">
+      <div class="dashboard-chart">
         <canvas id="weeklyProgressChart"></canvas>
       </div>
     </div>
@@ -87,7 +80,7 @@
       {% if focus_list %}
         <div class="list-group list-group-flush">
           {% for t in focus_list[:8] %}
-          <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+          <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2 dashboard-task-row">
             <div class="d-flex align-items-center gap-2 text-truncate">
               <form method="POST" action="{{ url_for('tasks.toggle_complete', task_id=t.id) }}" class="m-0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -168,7 +161,7 @@
     </div>
 
     <!-- Recent Notes -->
-    <div class="nf-card p-3">
+    <div class="nf-card p-3 dashboard-mobile-secondary">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h6 class="fw-bold mb-0"><i class="bi bi-journal-text me-2 text-info"></i>Recent Notes</h6>
         <a href="{{ url_for('notes.list_notes') }}" class="small text-decoration-none">All Notes</a>
@@ -188,7 +181,7 @@
     </div>
 
     <!-- Recent Activity -->
-    <div class="nf-card p-3">
+    <div class="nf-card p-3 dashboard-mobile-secondary">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-2 text-secondary"></i>Recent Activity</h6>
         <a href="{{ url_for('search.activity_history') }}" class="small text-decoration-none">Timeline</a>

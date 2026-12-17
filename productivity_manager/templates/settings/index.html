@@ -1,40 +1,41 @@
 {% extends "base.html" %}
+{% from 'components/_custom_choice.html' import custom_choice %}
 {% block title %}Settings &amp; Backups - {{ app_name }}{% endblock %}
 
 {% block content %}
-<h4 class="fw-bold mb-3"><i class="bi bi-gear text-primary me-2"></i>Settings &amp; Data Recovery</h4>
+<div class="settings-heading mb-4">
+  <div class="settings-heading-icon"><i class="bi bi-sliders"></i></div>
+  <div>
+    <h4 class="fw-bold mb-1">Settings &amp; Data Recovery</h4>
+    <p class="text-muted mb-0">Personalize your workspace and protect your data.</p>
+  </div>
+</div>
 
 <div class="row g-4">
   <div class="col-lg-6">
-    <form method="POST" class="nf-card p-3 mb-4">
+    <form method="POST" class="nf-card settings-card p-3 p-md-4 mb-4">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <h6 class="fw-bold mb-3">Application Preferences</h6>
+      <div class="settings-card-heading mb-3">
+        <span class="settings-card-icon"><i class="bi bi-window-sidebar"></i></span>
+        <div><h6 class="fw-bold mb-0">Application Preferences</h6><span class="small text-muted">How NexusFlow looks and opens</span></div>
+      </div>
       <div class="row g-3">
-        <div class="col-md-6"><label class="form-label small">Application Name</label><input type="text" name="app_name" value="{{ s.get('app_name', 'NexusFlow Productivity') }}" class="form-control form-control-sm"></div>
-        <div class="col-md-6"><label class="form-label small">Display Name</label><input type="text" name="display_name" value="{{ user.display_name if user else '' }}" class="form-control form-control-sm"></div>
-        <div class="col-md-6"><label class="form-label small">Theme</label>
-          <select name="theme" class="form-select form-select-sm">
-            <option value="light" {% if s.get('theme') == 'light' %}selected{% endif %}>Light</option>
-            <option value="dark" {% if s.get('theme') == 'dark' %}selected{% endif %}>Dark</option>
-          </select>
+        <div class="col-md-6"><label class="form-label small fw-semibold" for="app_name">Application Name</label><input id="app_name" type="text" name="app_name" value="{{ s.get('app_name', 'NexusFlow Productivity') }}" class="form-control"></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold" for="display_name">Display Name</label><input id="display_name" type="text" name="display_name" value="{{ user.display_name if user else '' }}" class="form-control"></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold" for="theme-choice">Theme</label>
+          {{ custom_choice('theme', [('light', 'Light'), ('dark', 'Dark')], s.get('theme', 'light'), 'Dark' if s.get('theme') == 'dark' else 'Light') }}
         </div>
-        <div class="col-md-6"><label class="form-label small">Default Startup View</label>
-          <select name="default_dashboard" class="form-select form-select-sm">
-            <option value="/dashboard" {% if s.get('default_dashboard') == '/dashboard' %}selected{% endif %}>Dashboard</option>
-            <option value="/tasks?view=my_day" {% if s.get('default_dashboard') == '/tasks?view=my_day' %}selected{% endif %}>My Day</option>
-            <option value="/notes" {% if s.get('default_dashboard') == '/notes' %}selected{% endif %}>Notes</option>
-            <option value="/calendar" {% if s.get('default_dashboard') == '/calendar' %}selected{% endif %}>Calendar</option>
-          </select>
+        {% set startup_label = namespace(value='Dashboard') %}
+        {% if s.get('default_dashboard') == '/tasks?view=my_day' %}{% set startup_label.value = 'My Day' %}{% elif s.get('default_dashboard') == '/notes' %}{% set startup_label.value = 'Notes' %}{% elif s.get('default_dashboard') == '/calendar' %}{% set startup_label.value = 'Calendar' %}{% endif %}
+        <div class="col-md-6"><label class="form-label small fw-semibold" for="default_dashboard-choice">Default Startup View</label>
+          {{ custom_choice('default_dashboard', [('/dashboard', 'Dashboard'), ('/tasks?view=my_day', 'My Day'), ('/notes', 'Notes'), ('/calendar', 'Calendar')], s.get('default_dashboard', '/dashboard'), startup_label.value) }}
         </div>
-        <div class="col-md-6"><label class="form-label small">Timezone (IANA)</label><input type="text" name="timezone" value="{{ s.get('timezone', 'UTC') }}" class="form-control form-control-sm" placeholder="UTC, America/New_York, Europe/London"></div>
-        <div class="col-md-6"><label class="form-label small">Backup Frequency</label>
-          <select name="backup_frequency" class="form-select form-select-sm">
-            <option value="daily" {% if s.get('backup_frequency') == 'daily' %}selected{% endif %}>Daily (Automatic)</option>
-            <option value="off" {% if s.get('backup_frequency') == 'off' %}selected{% endif %}>Manual Only</option>
-          </select>
+        <div class="col-md-6"><label class="form-label small fw-semibold" for="timezone">Timezone (IANA)</label><input id="timezone" type="text" name="timezone" value="{{ s.get('timezone', 'UTC') }}" class="form-control" placeholder="UTC, America/New_York, Europe/London"></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold" for="backup_frequency-choice">Backup Frequency</label>
+          {{ custom_choice('backup_frequency', [('daily', 'Daily (Automatic)'), ('off', 'Manual Only')], s.get('backup_frequency', 'daily'), 'Manual Only' if s.get('backup_frequency') == 'off' else 'Daily (Automatic)') }}
         </div>
-        <div class="col-md-6"><label class="form-label small">Backup Retention Count</label><input type="number" name="backup_retention" value="{{ s.get('backup_retention', '14') }}" min="1" max="100" class="form-control form-control-sm"></div>
-        <div class="col-md-6"><label class="form-label small">Default Reminder Lead (min)</label><input type="number" name="default_reminder_minutes" value="{{ s.get('default_reminder_minutes', '15') }}" class="form-control form-control-sm"></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold" for="backup_retention">Backup Retention Count</label><input id="backup_retention" type="number" name="backup_retention" value="{{ s.get('backup_retention', '14') }}" min="1" max="100" class="form-control"></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold" for="default_reminder_minutes">Default Reminder Lead (min)</label><input id="default_reminder_minutes" type="number" name="default_reminder_minutes" value="{{ s.get('default_reminder_minutes', '15') }}" class="form-control"></div>
         <div class="col-12">
           <div class="form-check form-check-inline">
             <input class="form-check-input" type="checkbox" name="notifications_enabled" value="1" id="chkNotif" {% if s.get('notifications_enabled') == 'true' %}checked{% endif %}>
@@ -46,14 +47,17 @@
           </div>
         </div>
       </div>
-      <button type="submit" class="btn btn-primary btn-sm mt-3">Save Preferences</button>
+      <button type="submit" class="btn btn-primary settings-save mt-3"><i class="bi bi-check2 me-1"></i>Save Preferences</button>
     </form>
 
     <!-- PIN Lock -->
-    <div class="nf-card p-3">
-      <h6 class="fw-bold mb-2"><i class="bi bi-shield-lock me-1 text-primary"></i>Local Workspace PIN Lock</h6>
+    <div class="nf-card settings-card p-3 p-md-4">
+      <div class="settings-card-heading mb-3">
+        <span class="settings-card-icon"><i class="bi bi-shield-lock"></i></span>
+        <div><h6 class="fw-bold mb-0">Local Workspace PIN Lock</h6><span class="small text-muted">Control access to this workspace</span></div>
+      </div>
       <p class="small text-muted mb-2">Status: <strong>{{ 'Enabled' if user and user.lock_enabled else 'Disabled' }}</strong></p>
-      <form method="POST" action="{{ url_for('settings.update_pin') }}" class="d-flex gap-2">
+      <form method="POST" action="{{ url_for('settings.update_pin') }}" class="d-flex gap-2 settings-pin-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="password" name="pin" class="form-control form-control-sm" placeholder="New PIN (min 4 chars)">
         <button type="submit" name="action" value="set" class="btn btn-sm btn-outline-primary">Set PIN</button>
@@ -66,10 +70,13 @@
 
   <div class="col-lg-6">
     <!-- Backup & Restore -->
-    <div class="nf-card p-3 mb-4">
+    <div class="nf-card settings-card p-3 p-md-4 mb-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h6 class="fw-bold mb-0"><i class="bi bi-hdd-stack me-1 text-success"></i>Backup &amp; Restore</h6>
-        <div class="d-flex gap-2">
+        <div class="settings-card-heading mb-0 border-0 pb-0">
+          <span class="settings-card-icon text-success"><i class="bi bi-hdd-stack"></i></span>
+          <div><h6 class="fw-bold mb-0">Backup &amp; Restore</h6><span class="small text-muted">Export, verify, and restore snapshots</span></div>
+        </div>
+        <div class="d-flex gap-2 settings-backup-actions">
           <a href="{{ url_for('settings.export_json') }}" class="btn btn-sm btn-outline-secondary">Export JSON</a>
           <form method="POST" action="{{ url_for('settings.manual_backup') }}" class="m-0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

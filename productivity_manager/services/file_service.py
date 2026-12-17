@@ -104,7 +104,7 @@ def delete_stored_file(category: str, stored_filename: str) -> bool:
     return False
 
 
-def transcribe_audio_offline(audio_path: Path) -> str | None:
+def transcribe_audio_offline(audio_path: Path, language: str = "auto") -> str | None:
     """Attempt optional offline transcription using faster-whisper or SpeechRecognition."""
     if not audio_path.exists():
         return None
@@ -114,7 +114,10 @@ def transcribe_audio_offline(audio_path: Path) -> str | None:
         from faster_whisper import WhisperModel  # type: ignore
 
         model = WhisperModel("tiny", device="cpu", compute_type="int8")
-        segments, _ = model.transcribe(str(audio_path))
+        transcribe_options = {"task": "transcribe"}
+        if language and language != "auto":
+            transcribe_options["language"] = language
+        segments, _ = model.transcribe(str(audio_path), **transcribe_options)
         text = " ".join(seg.text.strip() for seg in segments).strip()
         if text:
             return text
@@ -122,6 +125,12 @@ def transcribe_audio_offline(audio_path: Path) -> str | None:
         pass
     except Exception as exc:
         logger.info("faster-whisper transcription skipped: %s", exc)
+
+    # PocketSphinx's bundled models cannot auto-detect languages or transcribe
+    # Amharic. Avoid returning misleading English guesses in either case.
+    if not language or language in ("auto", "am"):
+        logger.info("PocketSphinx fallback skipped: language detection/model unavailable")
+        return None
 
     # 2. Try SpeechRecognition (PocketSphinx offline if installed)
     try:
@@ -131,5 +140,6 @@ def transcribe_audio_offline(audio_path: Path) -> str | None:
         with sr.AudioFile(str(audio_path)) as source:
             audio = recognizer.record(source)
         return recognizer.recognize_sphinx(audio)
-    except Exception:
+    except Exception as exc:
+        logger.info("SpeechRecognition transcription skipped: %s", exc)
         return None

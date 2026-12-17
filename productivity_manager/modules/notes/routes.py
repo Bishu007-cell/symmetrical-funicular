@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import logging
+import threading
+
 from flask import (
     Blueprint,
     current_app,
@@ -27,6 +30,7 @@ from services.file_service import (
 from services.productivity_service import log_activity
 
 notes_bp = Blueprint("notes", __name__, url_prefix="/notes")
+logger = logging.getLogger(__name__)
 
 NOTE_TYPES = [
     ("plain", "Plain Text"),
@@ -210,6 +214,33 @@ def autosave_note(note_id: int):
         return jsonify({"ok": True, "updated_at": utcnow().isoformat()})
 
 
+@notes_bp.route("/<int:note_id>/transcribe", methods=["POST"])
+def retry_voice_transcription(note_id: int):
+    """Queue transcription again for a saved voice note without a transcript."""
+    with db_session() as db:
+        note = db.get(Note, note_id)
+        if not note or note.note_type != "voice" or not note.audio_filename:
+            flash("Voice recording not found.", "warning")
+            return redirect(url_for("notes.list_notes"))
+        if note.transcript:
+            flash("This recording already has a transcript.", "info")
+            return redirect(url_for("notes.view_note", note_id=note_id))
+        audio_path = resolve_stored_file("voice_notes", note.audio_filename)
+
+    if not audio_path.exists():
+        flash("The audio file for this recording could not be found.", "danger")
+        return redirect(url_for("notes.view_note", note_id=note_id))
+
+    threading.Thread(
+        target=_transcribe_voice_note,
+        args=(note_id, audio_path, current_app.config.get("VOICE_TRANSCRIPTION_LANGUAGE", "auto")),
+        name=f"voice-transcription-{note_id}",
+        daemon=True,
+    ).start()
+    flash("Transcription started. Refresh this note in a few moments.", "info")
+    return redirect(url_for("notes.view_note", note_id=note_id))
+
+
 @notes_bp.route("/<int:note_id>/attach", methods=["POST"])
 def attach_to_note(note_id: int):
     uploaded = request.files.get("file")
@@ -304,7 +335,11 @@ def voice_notes_view():
             .order_by(Note.created_at.desc())
             .all()
         )
-        return render_template("notes/voice.html", voice_notes=voice_notes)
+        return render_template(
+            "notes/voice.html",
+            voice_notes=voice_notes,
+            transcription_language=current_app.config.get("VOICE_TRANSCRIPTION_LANGUAGE", "auto"),
+        )
 
 
 @notes_bp.route("/voice/upload", methods=["POST"])
@@ -325,23 +360,43 @@ def upload_voice_note():
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
 
-    transcript = transcribe_audio_offline(meta["path"])
-
     with db_session() as db:
         note = Note(
             title=title,
-            content=transcript or "",
+            content="",
             note_type="voice",
             audio_filename=meta["stored_filename"],
             audio_duration_seconds=duration,
-            transcript=transcript,
+            transcript=None,
         )
         db.add(note)
         db.flush()
         log_activity(db, "created", "voice_note", f"Recorded voice note: {title}", note.id)
         note_id = note.id
 
-    return jsonify({"ok": True, "id": note_id, "transcript": transcript})
+    # Persist the recording before doing optional CPU-heavy transcription.
+    threading.Thread(
+        target=_transcribe_voice_note,
+        args=(note_id, meta["path"], current_app.config.get("VOICE_TRANSCRIPTION_LANGUAGE", "auto")),
+        name=f"voice-transcription-{note_id}",
+        daemon=True,
+    ).start()
+    return jsonify({"ok": True, "id": note_id, "transcription": "pending"})
+
+
+def _transcribe_voice_note(note_id: int, audio_path, language: str = "auto") -> None:
+    """Transcribe a saved voice note without delaying its upload response."""
+    try:
+        transcript = transcribe_audio_offline(audio_path, language=language)
+        if not transcript:
+            return
+        with db_session() as db:
+            note = db.query(Note).filter(Note.id == note_id).first()
+            if note:
+                note.transcript = transcript
+                note.content = transcript
+    except Exception:
+        logger.exception("Background transcription failed for voice note %s", note_id)
 
 
 @notes_bp.route("/voice/audio/<path:filename>")
