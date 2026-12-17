@@ -1,30 +1,59 @@
 {% extends "base.html" %}
+{% from "components/_custom_choice.html" import custom_choice %}
 {% block title %}Activity History - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<section class="activity-hero mb-4">
   <div>
-    <h4 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Activity History</h4>
-    <p class="text-muted small mb-0">Chronological log of all workspace actions and manual entries</p>
+    <span class="analytics-eyebrow"><i class="bi bi-clock-history me-1"></i>WORKSPACE TIMELINE</span>
+    <h3 class="fw-bold mb-1">Activity History</h3>
+    <p class="text-muted mb-0">A clear timeline of what’s been happening in your workspace.</p>
   </div>
-  <form method="POST" action="{{ url_for('search.add_manual_activity') }}" class="d-flex gap-2">
+  <form method="POST" action="{{ url_for('search.add_manual_activity') }}" class="activity-manual-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="text" name="summary" class="form-control form-control-sm" placeholder="Log manual activity..." required>
-    <button class="btn btn-primary btn-sm" type="submit">Log</button>
+    <label class="visually-hidden" for="manualActivitySummary">Add an activity</label>
+    <input id="manualActivitySummary" type="text" name="summary" class="form-control" placeholder="Add a quick activity..." required>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg me-sm-1"></i><span>Log activity</span></button>
   </form>
-</div>
+</section>
 
-<div class="nf-card p-3">
-  {% for a in activities %}
-  <div class="d-flex justify-content-between align-items-start py-2 border-bottom">
+<section class="nf-card activity-feed-card">
+  <div class="activity-feed-toolbar">
     <div>
-      <span class="badge text-bg-light border me-2">{{ a.entity_type }}</span>
-      <span>{{ a.summary }}</span>
+      <h5 class="fw-bold mb-1">Recent activity</h5>
+      <p class="small text-muted mb-0">Showing up to 100 events</p>
     </div>
-    <span class="small text-muted flex-shrink-0 ms-2">{{ format_dt(a.created_at) }}</span>
+    <form method="GET" class="activity-filter-form">
+      {{ custom_choice('entity', entity_types, entity_filter, entity_filter|title if entity_filter else 'All activity', include_none=True, none_label='All activity', control_id='activity-entity-filter') }}
+      <button class="btn btn-outline-primary" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </form>
+  </div>
+
+  {% if activities %}
+  <div class="activity-timeline">
+    {% for a in activities %}
+      {% if loop.changed(a.created_at.strftime('%Y-%m-%d')) %}
+      <div class="activity-date-label">{{ a.created_at.strftime('%A, %B %d') }}</div>
+      {% endif %}
+      <article class="activity-event">
+        <div class="activity-event-icon"><i class="bi bi-{{ 'person-lines-fill' if a.entity_type == 'activity' else 'circle-fill' }}"></i></div>
+        <div class="activity-event-body">
+          <div class="activity-event-meta">
+            <span class="badge text-bg-light border">{{ a.entity_type|title }}</span>
+            <time class="small text-muted" datetime="{{ a.created_at.isoformat() }}">{{ format_dt(a.created_at) }}</time>
+          </div>
+          <div class="activity-event-summary">{{ a.summary }}</div>
+          {% if a.details %}<p class="small text-muted mb-0 mt-1">{{ a.details }}</p>{% endif %}
+        </div>
+      </article>
+    {% endfor %}
   </div>
   {% else %}
-  <p class="text-muted text-center py-4 mb-0">No activity recorded yet.</p>
-  {% endfor %}
-</div>
+  <div class="activity-empty-state">
+    <span class="activity-empty-icon"><i class="bi bi-clock-history"></i></span>
+    <h6 class="fw-bold mb-1">No activity to show</h6>
+    <p class="small text-muted mb-0">Workspace actions will appear here as you work.</p>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

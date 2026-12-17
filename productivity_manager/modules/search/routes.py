@@ -57,10 +57,18 @@ def activity_history():
         if entity_filter:
             q = q.filter(ActivityLog.entity_type == entity_filter)
         activities = q.order_by(ActivityLog.created_at.desc()).limit(100).all()
+        entity_types = [
+            row[0]
+            for row in db.query(ActivityLog.entity_type)
+            .distinct()
+            .order_by(ActivityLog.entity_type.asc())
+            .all()
+        ]
         return render_template(
             "search/activity.html",
             activities=activities,
             entity_filter=entity_filter,
+            entity_types=entity_types,
         )
 
 

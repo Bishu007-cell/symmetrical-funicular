@@ -2,39 +2,60 @@
 {% block title %}Analytics - {{ app_name }}{% endblock %}
 
 {% block content %}
-<h4 class="fw-bold mb-3"><i class="bi bi-graph-up text-primary me-2"></i>Productivity Analytics</h4>
+<section class="analytics-hero mb-4">
+  <div>
+    <span class="analytics-eyebrow"><i class="bi bi-stars me-1"></i>YOUR PRODUCTIVITY, IN PERSPECTIVE</span>
+    <h3 class="fw-bold mb-1">Analytics</h3>
+    <p class="text-muted mb-0">See your focus, task progress, and work patterns at a glance.</p>
+  </div>
+  <a href="{{ url_for('search.activity_history') }}" class="btn btn-outline-primary"><i class="bi bi-clock-history me-1"></i>Activity history</a>
+</section>
 
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-3"><div class="nf-stat-card"><div class="small text-muted">Daily Score</div><div class="fs-3 fw-bold text-primary">{{ score }}/100</div></div></div>
-  <div class="col-6 col-md-3"><div class="nf-stat-card"><div class="small text-muted">Tasks Completed</div><div class="fs-3 fw-bold text-success">{{ completed_tasks }} / {{ total_tasks }}</div></div></div>
-  <div class="col-6 col-md-3"><div class="nf-stat-card"><div class="small text-muted">Total Focus Time</div><div class="fs-3 fw-bold text-info">{{ total_focus_hours }}h</div></div></div>
-  <div class="col-6 col-md-3"><div class="nf-stat-card"><div class="small text-muted">Active Notes</div><div class="fs-3 fw-bold">{{ total_notes }}</div></div></div>
+<div class="row g-3 mb-4 analytics-stats">
+  <div class="col-6 col-md-3"><div class="nf-stat-card analytics-stat-card"><span class="analytics-stat-icon text-primary"><i class="bi bi-speedometer2"></i></span><div class="small text-muted">Daily score</div><div class="analytics-stat-value">{{ score }}<small>/100</small></div><div class="analytics-stat-note">Today</div></div></div>
+  <div class="col-6 col-md-3"><div class="nf-stat-card analytics-stat-card"><span class="analytics-stat-icon text-success"><i class="bi bi-check2-circle"></i></span><div class="small text-muted">Tasks completed</div><div class="analytics-stat-value">{{ completed_tasks }}<small>/{{ total_tasks }}</small></div><div class="analytics-stat-note">All tasks</div></div></div>
+  <div class="col-6 col-md-3"><div class="nf-stat-card analytics-stat-card"><span class="analytics-stat-icon text-info"><i class="bi bi-hourglass-split"></i></span><div class="small text-muted">Focus time</div><div class="analytics-stat-value">{{ total_focus_hours }}<small>h</small></div><div class="analytics-stat-note">Total tracked</div></div></div>
+  <div class="col-6 col-md-3"><div class="nf-stat-card analytics-stat-card"><span class="analytics-stat-icon text-warning"><i class="bi bi-journal-text"></i></span><div class="small text-muted">Active notes</div><div class="analytics-stat-value">{{ total_notes }}</div><div class="analytics-stat-note">In your workspace</div></div></div>
 </div>
 
-<div class="row g-4">
-  <div class="col-lg-6">
-    <div class="nf-card p-3">
-      <h6 class="fw-bold mb-2">7-Day Tasks &amp; Focus Minutes</h6>
-      <div style="height: 240px;"><canvas id="analyticsWeeklyChart"></canvas></div>
-    </div>
+<div class="row g-3 analytics-chart-grid">
+  <div class="col-12 col-xl-8">
+    <section class="nf-card analytics-chart-card analytics-chart-card-wide">
+      <div class="analytics-chart-heading">
+        <div><span class="analytics-chart-kicker">LAST 7 DAYS</span><h5 class="fw-bold mb-0">Progress over time</h5></div>
+        <span class="analytics-chart-heading-icon"><i class="bi bi-bar-chart-line"></i></span>
+      </div>
+      <div class="analytics-chart-canvas"><canvas id="analyticsWeeklyChart" aria-label="Tasks completed and focus minutes over the last seven days" role="img"></canvas></div>
+    </section>
   </div>
-  <div class="col-lg-6">
-    <div class="nf-card p-3">
-      <h6 class="fw-bold mb-2">Tasks by Status</h6>
-      <div style="height: 240px;"><canvas id="analyticsStatusChart"></canvas></div>
-    </div>
+  <div class="col-12 col-xl-4">
+    <section class="nf-card analytics-chart-card">
+      <div class="analytics-chart-heading">
+        <div><span class="analytics-chart-kicker">WORKLOAD</span><h5 class="fw-bold mb-0">Tasks by status</h5></div>
+        <span class="analytics-chart-heading-icon"><i class="bi bi-pie-chart"></i></span>
+      </div>
+      <div class="analytics-chart-canvas analytics-chart-canvas-doughnut"><canvas id="analyticsStatusChart" aria-label="Tasks grouped by status" role="img"></canvas></div>
+    </section>
   </div>
-  <div class="col-lg-6">
-    <div class="nf-card p-3">
-      <h6 class="fw-bold mb-2">Time Spent per Project (Minutes)</h6>
-      <div style="height: 240px;"><canvas id="analyticsProjectChart"></canvas></div>
-    </div>
+  <div class="col-12 col-xl-7">
+    <section class="nf-card analytics-chart-card">
+      <div class="analytics-chart-heading">
+        <div><span class="analytics-chart-kicker">TIME TRACKING</span><h5 class="fw-bold mb-0">Focus by project</h5></div>
+        <span class="analytics-chart-heading-icon"><i class="bi bi-kanban"></i></span>
+      </div>
+      {% if project_time_labels %}
+      <div class="analytics-chart-canvas analytics-chart-canvas-project" style="--project-count: {{ project_time_labels|length }};"><canvas id="analyticsProjectChart" aria-label="Focus minutes by project" role="img"></canvas></div>
+      {% else %}<div class="analytics-chart-empty">Project focus time will appear after you track a session.</div>{% endif %}
+    </section>
   </div>
-  <div class="col-lg-6">
-    <div class="nf-card p-3">
-      <h6 class="fw-bold mb-2">Tasks by Priority</h6>
-      <div style="height: 240px;"><canvas id="analyticsPriorityChart"></canvas></div>
-    </div>
+  <div class="col-12 col-xl-5">
+    <section class="nf-card analytics-chart-card">
+      <div class="analytics-chart-heading">
+        <div><span class="analytics-chart-kicker">PRIORITIZATION</span><h5 class="fw-bold mb-0">Tasks by priority</h5></div>
+        <span class="analytics-chart-heading-icon"><i class="bi bi-flag"></i></span>
+      </div>
+      <div class="analytics-chart-canvas analytics-chart-canvas-doughnut"><canvas id="analyticsPriorityChart" aria-label="Tasks grouped by priority" role="img"></canvas></div>
+    </section>
   </div>
 </div>
 {% endblock %}
@@ -43,40 +64,40 @@
 <script>
 (function () {
   if (typeof Chart === "undefined") return;
+  const dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+  const textColor = dark ? "#cbd5e1" : "#64748b";
+  const gridColor = dark ? "rgba(148,163,184,.13)" : "rgba(100,116,139,.13)";
+  const palette = ["#4f46e5", "#0ea5e9", "#f59e0b", "#10b981", "#f43f5e", "#8b5cf6", "#64748b"];
+  const legend = { position: "bottom", labels: { color: textColor, usePointStyle: true, pointStyle: "circle", boxWidth: 8, padding: 16 } };
+  const tooltip = { backgroundColor: dark ? "#0f172a" : "#0f172a", padding: 11, cornerRadius: 8, titleFont: { weight: "600" }, displayColors: true };
+
   new Chart(document.getElementById("analyticsWeeklyChart"), {
     type: "bar",
-    data: {
-      labels: {{ weekly.labels | tojson }},
-      datasets: [
-        { label: "Completed", data: {{ weekly.tasks_completed | tojson }}, backgroundColor: "#4f46e5" },
-        { label: "Focus Min", data: {{ weekly.focus_minutes | tojson }}, backgroundColor: "#10b981" }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
+    data: { labels: {{ weekly.labels | tojson }}, datasets: [
+      { label: "Tasks completed", data: {{ weekly.tasks_completed | tojson }}, backgroundColor: "rgba(79,70,229,.82)", borderRadius: 7, maxBarThickness: 22, yAxisID: "tasks" },
+      { label: "Focus minutes", data: {{ weekly.focus_minutes | tojson }}, backgroundColor: "rgba(16,185,129,.72)", borderRadius: 7, maxBarThickness: 22, yAxisID: "focus" }
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend, tooltip }, scales: {
+      x: { grid: { display: false }, ticks: { color: textColor } },
+      tasks: { beginAtZero: true, position: "left", grid: { color: gridColor }, ticks: { color: textColor, precision: 0 } },
+      focus: { beginAtZero: true, position: "right", grid: { display: false }, ticks: { color: textColor }, title: { display: true, text: "Minutes", color: textColor } }
+    } }
   });
+
+  const doughnutOptions = { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { legend, tooltip } };
   new Chart(document.getElementById("analyticsStatusChart"), {
-    type: "doughnut",
-    data: {
-      labels: {{ status_labels | tojson }},
-      datasets: [{ data: {{ status_counts | tojson }}, backgroundColor: ["#6366f1","#0ea5e9","#f59e0b","#10b981","#ef4444","#64748b","#8b5cf6"] }]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
+    type: "doughnut", data: { labels: {{ status_labels | tojson }}, datasets: [{ data: {{ status_counts | tojson }}, backgroundColor: palette, borderWidth: 0, hoverOffset: 5 }] }, options: doughnutOptions
   });
+
+  {% if project_time_labels %}
   new Chart(document.getElementById("analyticsProjectChart"), {
-    type: "bar",
-    data: {
-      labels: {{ project_time_labels | tojson }},
-      datasets: [{ label: "Minutes", data: {{ project_time_minutes | tojson }}, backgroundColor: "#0ea5e9" }]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
+    type: "bar", data: { labels: {{ project_time_labels | tojson }}, datasets: [{ label: "Focus minutes", data: {{ project_time_minutes | tojson }}, backgroundColor: "rgba(14,165,233,.82)", borderRadius: 7, maxBarThickness: 26 }] },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip }, scales: { x: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor } }, y: { grid: { display: false }, ticks: { color: textColor, autoSkip: false } } } }
   });
+  {% endif %}
+
   new Chart(document.getElementById("analyticsPriorityChart"), {
-    type: "pie",
-    data: {
-      labels: {{ priority_labels | tojson }},
-      datasets: [{ data: {{ priority_counts | tojson }}, backgroundColor: ["#ef4444","#f59e0b","#3b82f6","#94a3b8"] }]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
+    type: "doughnut", data: { labels: {{ priority_labels | tojson }}, datasets: [{ data: {{ priority_counts | tojson }}, backgroundColor: ["#f43f5e", "#f59e0b", "#4f46e5", "#94a3b8"], borderWidth: 0, hoverOffset: 5 }] }, options: doughnutOptions
   });
 })();
 </script>

@@ -2,61 +2,52 @@
 {% block title %}Dashboard - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 dashboard-heading">
-  <div>
-    <h3 class="mb-0 fw-bold">Welcome back, {{ current_user.display_name if current_user else 'Owner' }}</h3>
-    <p class="text-muted small mb-0">{{ today.strftime('%A, %B %d, %Y') }} &middot; Local SQLite Workspace</p>
+<section class="dashboard-welcome mb-4">
+  <div class="dashboard-welcome-copy">
+    <span class="dashboard-eyebrow"><i class="bi bi-sun me-1"></i>YOUR DAY AT A GLANCE</span>
+    <h2 class="mb-1 fw-bold">Welcome back, {{ current_user.display_name if current_user else 'Owner' }}</h2>
+    <p class="mb-0">{{ today.strftime('%A, %B %d, %Y') }} <span class="dashboard-welcome-dot">·</span> Let’s make today count.</p>
   </div>
-</div>
-
-<!-- Quick Action Bar -->
-<div class="nf-card p-3 mb-4 dashboard-actions dashboard-mobile-secondary">
-  <div class="small fw-semibold text-muted mb-2">Create or open</div>
-  <div class="dashboard-action-grid">
-    <a href="{{ url_for('notes.list_notes') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-journal-plus me-1"></i>New Note</a>
-    <a href="{{ url_for('tasks.list_tasks') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-square me-1"></i>Tasks</a>
-    <a href="{{ url_for('reminders.list_reminders') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-alarm me-1"></i>Reminders</a>
-    <a href="{{ url_for('projects.list_projects') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-kanban me-1"></i>Projects</a>
-    <a href="{{ url_for('notes.voice_notes_view') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-mic me-1"></i>Voice Note</a>
-    <a href="{{ url_for('attachments.list_attachments') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-paperclip me-1"></i>Upload File</a>
-    <a href="{{ url_for('journal.list_entries') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pen me-1"></i>Journal</a>
+  <div class="dashboard-welcome-actions">
+    <a href="{{ url_for('tasks.list_tasks', view='my_day') }}" class="btn btn-primary"><i class="bi bi-check2-square me-1"></i>Open My Day</a>
+    <a href="{{ url_for('notes.list_notes') }}" class="btn btn-outline-primary"><i class="bi bi-journal-plus me-1"></i>New Note</a>
   </div>
-</div>
+</section>
 
 <!-- KPI Row -->
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 dashboard-stats">
   <div class="col-6 col-md-3">
-    <div class="nf-stat-card">
-      <div class="small text-muted">Today's Tasks</div>
-      <div class="fs-3 fw-bold text-primary">{{ today_tasks|length }}</div>
-      <a href="{{ url_for('tasks.list_tasks', view='my_day') }}" class="small text-decoration-none">Open My Day &rarr;</a>
+    <div class="nf-stat-card dashboard-stat-card">
+      <div class="dashboard-stat-icon text-primary"><i class="bi bi-list-check"></i></div>
+      <div><div class="small text-muted">Today’s focus</div><div class="fs-3 fw-bold">{{ today_tasks|length }}</div></div>
+      <span class="dashboard-stat-caption">tasks</span>
     </div>
   </div>
   <div class="col-6 col-md-3">
-    <div class="nf-stat-card">
-      <div class="small text-muted">Overdue Tasks</div>
-      <div class="fs-3 fw-bold {% if overdue_tasks %}text-danger{% else %}text-success{% endif %}">{{ overdue_tasks|length }}</div>
-      <a href="{{ url_for('tasks.list_tasks', view='overdue') }}" class="small text-decoration-none">Review Overdue &rarr;</a>
+    <div class="nf-stat-card dashboard-stat-card">
+      <div class="dashboard-stat-icon {% if overdue_tasks %}text-danger{% else %}text-success{% endif %}"><i class="bi bi-exclamation-circle"></i></div>
+      <div><div class="small text-muted">Overdue</div><div class="fs-3 fw-bold {% if overdue_tasks %}text-danger{% else %}text-success{% endif %}">{{ overdue_tasks|length }}</div></div>
+      <span class="dashboard-stat-caption">tasks</span>
     </div>
   </div>
   <div class="col-6 col-md-3">
-    <div class="nf-stat-card">
-      <div class="small text-muted">Pending Reminders</div>
-      <div class="fs-3 fw-bold text-warning">{{ pending_reminders|length }}</div>
-      <div class="small text-muted">{{ overdue_reminders_count }} due now</div>
+    <div class="nf-stat-card dashboard-stat-card">
+      <div class="dashboard-stat-icon text-warning"><i class="bi bi-bell"></i></div>
+      <div><div class="small text-muted">Reminders</div><div class="fs-3 fw-bold">{{ pending_reminders|length }}</div></div>
+      <span class="dashboard-stat-caption">{{ overdue_reminders_count }} due now</span>
     </div>
   </div>
   <div class="col-6 col-md-3">
-    <div class="nf-stat-card">
-      <div class="small text-muted">Productivity Score</div>
-      <div class="fs-3 fw-bold text-success">{{ productivity_score }}<span class="fs-6 text-muted">/100</span></div>
-      <div class="small text-muted">{{ completed_today_count }} done today ({{ total_completed_count }} total)</div>
+    <div class="nf-stat-card dashboard-stat-card">
+      <div class="dashboard-stat-icon text-success"><i class="bi bi-graph-up-arrow"></i></div>
+      <div><div class="small text-muted">Productivity</div><div class="fs-3 fw-bold">{{ productivity_score }}<span class="fs-6 text-muted">/100</span></div></div>
+      <span class="dashboard-stat-caption">{{ completed_today_count }} done today</span>
     </div>
   </div>
 </div>
 
 <!-- Main Dashboard Grid -->
-<div class="row g-4">
+<div class="row g-4 dashboard-main-grid">
   <!-- Left Column -->
   <div class="col-lg-8 d-flex flex-column gap-4">
     <!-- Weekly Progress Chart -->
@@ -72,8 +63,8 @@
 
     <!-- Today & Overdue Tasks -->
     <div class="nf-card p-3">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="fw-bold mb-0"><i class="bi bi-check2-circle me-2 text-primary"></i>Focus Tasks (Today &amp; Overdue)</h6>
+      <div class="dashboard-task-heading d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-check2-circle me-2 text-primary"></i>Focus Tasks</h6>
         <a href="{{ url_for('tasks.list_tasks') }}" class="small text-decoration-none">All Tasks ({{ incomplete_count }} open)</a>
       </div>
       {% set focus_list = overdue_tasks + today_tasks %}
@@ -116,7 +107,7 @@
         <div class="row g-3">
           {% for p in active_projects %}
           <div class="col-md-6">
-            <a href="{{ url_for('projects.detail_project', project_id=p.id) }}" class="text-decoration-none text-reset d-block p-2 border rounded">
+            <a href="{{ url_for('projects.detail_project', project_id=p.id) }}" class="dashboard-project-link text-decoration-none text-reset d-block p-2 border rounded">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <strong class="text-truncate">{{ p.name }}</strong>
                 <span class="badge text-bg-light border">{{ p.progress }}%</span>
