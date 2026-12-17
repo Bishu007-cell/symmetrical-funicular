@@ -1,0 +1,11 @@
+{
+  "name": "NexusFlow Productivity",
+  "short_name": "NexusFlow",
+  "description": "Local-first Personal Productivity, Notes, Tasks & Reminders",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary"
+}

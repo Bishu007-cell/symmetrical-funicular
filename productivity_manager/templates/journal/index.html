@@ -7,41 +7,79 @@
     <h4 class="fw-bold mb-0"><i class="bi bi-book text-primary me-2"></i>Daily Journal</h4>
     <p class="text-muted small mb-0">Reflect on events, achievements, challenges, and lessons learned</p>
   </div>
-  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newJournalModal"><i class="bi bi-plus-lg me-1"></i>New Entry</button>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newJournalModal"><i class="bi bi-pen me-1"></i>Write Entry</button>
 </div>
 
-<form class="nf-card p-2 mb-4 d-flex flex-wrap gap-2" method="GET">
-  <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm flex-grow-1" placeholder="Search journal entries...">
-  <select name="mood" class="form-select form-select-sm" style="width: auto;">
-    <option value="">All Moods</option>
-    {% for m in moods %}<option value="{{ m }}" {% if selected_mood == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
-  </select>
-  <button class="btn btn-sm btn-outline-primary" type="submit">Filter</button>
+<!-- Mood Filter Chips (Swipeable on Mobile) -->
+<div class="nf-scroll-tabs mb-3">
+  <a href="{{ url_for('journal.list_entries', q=search_query) }}" class="btn btn-sm {% if not selected_mood %}btn-dark{% else %}btn-outline-secondary{% endif %}">All Moods</a>
+  {% for m in moods %}
+  <a href="{{ url_for('journal.list_entries', mood=m, q=search_query) }}" class="btn btn-sm {% if selected_mood == m %}btn-dark{% else %}btn-outline-secondary{% endif %}">{{ m }}</a>
+  {% endfor %}
+</div>
+
+<form class="nf-card p-2 mb-4 d-flex gap-2" method="GET">
+  {% if selected_mood %}<input type="hidden" name="mood" value="{{ selected_mood }}">{% endif %}
+  <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm flex-grow-1" placeholder="Search journal entries, achievements, lessons...">
+  <button class="btn btn-sm btn-outline-primary" type="submit">Search</button>
 </form>
 
 {% if grouped_entries %}
   {% for entry_date, entries in grouped_entries.items() %}
   <div class="mb-4">
-    <h6 class="fw-bold text-muted text-uppercase small mb-2">{{ entry_date.strftime('%A, %B %d, %Y') }}</h6>
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <span class="badge text-bg-primary">{{ entry_date.strftime('%b %d, %Y') }}</span>
+      <span class="small fw-semibold text-muted">{{ entry_date.strftime('%A') }}</span>
+    </div>
     <div class="d-flex flex-column gap-3">
       {% for e in entries %}
-      <div class="nf-card p-3">
-        <div class="d-flex justify-content-between align-items-start mb-2">
+      <div class="nf-card p-3 p-md-4">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
           <div>
-            <h5 class="fw-bold mb-0">{{ e.title }}</h5>
-            {% if e.mood %}<span class="badge text-bg-info mt-1">{{ e.mood }}</span>{% endif %}
+            <h5 class="fw-bold mb-1">{{ e.title }}</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              {% if e.mood %}<span class="badge text-bg-info">{{ e.mood }}</span>{% endif %}
+              <span class="small text-muted">{{ format_dt(e.created_at) }}</span>
+            </div>
           </div>
-          <form method="POST" action="{{ url_for('journal.delete_entry', entry_id=e.id) }}" class="m-0">
+          <form method="POST" action="{{ url_for('journal.delete_entry', entry_id=e.id) }}" class="m-0" onsubmit="return confirm('Delete this journal entry?');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
           </form>
         </div>
-        {% if e.content %}<p class="mb-2">{{ e.content }}</p>{% endif %}
+
+        {% if e.content %}
+        <p class="mb-3" style="white-space: pre-line; line-height: 1.65;">{{ e.content }}</p>
+        {% endif %}
+
+        {% if e.achievements or e.challenges or e.lessons_learned %}
         <div class="row g-2 small">
-          {% if e.achievements %}<div class="col-md-4"><div class="p-2 bg-body-tertiary rounded"><strong>Achievements:</strong><br>{{ e.achievements }}</div></div>{% endif %}
-          {% if e.challenges %}<div class="col-md-4"><div class="p-2 bg-body-tertiary rounded"><strong>Challenges:</strong><br>{{ e.challenges }}</div></div>{% endif %}
-          {% if e.lessons_learned %}<div class="col-md-4"><div class="p-2 bg-body-tertiary rounded"><strong>Lessons:</strong><br>{{ e.lessons_learned }}</div></div>{% endif %}
+          {% if e.achievements %}
+          <div class="col-md-4">
+            <div class="p-3 bg-success bg-opacity-10 border border-success border-opacity-25 rounded h-100">
+              <div class="fw-bold text-success mb-1"><i class="bi bi-trophy me-1"></i>Achievements</div>
+              <div style="white-space: pre-line;">{{ e.achievements }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if e.challenges %}
+          <div class="col-md-4">
+            <div class="p-3 bg-warning bg-opacity-10 border border-warning border-opacity-25 rounded h-100">
+              <div class="fw-bold text-warning-emphasis mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Challenges</div>
+              <div style="white-space: pre-line;">{{ e.challenges }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if e.lessons_learned %}
+          <div class="col-md-4">
+            <div class="p-3 bg-info bg-opacity-10 border border-info border-opacity-25 rounded h-100">
+              <div class="fw-bold text-info-emphasis mb-1"><i class="bi bi-lightbulb me-1"></i>Lessons Learned</div>
+              <div style="white-space: pre-line;">{{ e.lessons_learned }}</div>
+            </div>
+          </div>
+          {% endif %}
         </div>
+        {% endif %}
       </div>
       {% endfor %}
     </div>
@@ -50,29 +88,37 @@
 {% else %}
 <div class="nf-card p-5 text-center text-muted">
   <i class="bi bi-journal-bookmark fs-1 d-block mb-2"></i>
-  No journal entries yet.
+  <p class="mb-2">No journal entries yet.</p>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newJournalModal">Write Your First Entry</button>
 </div>
 {% endif %}
 
+<!-- Write Journal Modal -->
 <div class="modal fade" id="newJournalModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
     <form class="modal-content" method="POST" action="{{ url_for('journal.create_entry') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="modal-header"><h5 class="modal-title">New Journal Entry</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-pen text-primary me-2"></i>Write Journal Entry</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
       <div class="modal-body">
         <div class="row g-3">
-          <div class="col-md-5"><label class="form-label small fw-semibold">Date</label><input type="date" name="entry_date" value="{{ today }}" class="form-control"></div>
-          <div class="col-md-4"><label class="form-label small fw-semibold">Mood</label>
+          <div class="col-6"><label class="form-label small fw-semibold">Date</label><input type="date" name="entry_date" value="{{ today }}" class="form-control"></div>
+          <div class="col-6"><label class="form-label small fw-semibold">Mood</label>
             <select name="mood" class="form-select"><option value="">Optional</option>{% for m in moods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select>
           </div>
-          <div class="col-md-12"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" class="form-control" required placeholder="Daily reflection..."></div>
-          <div class="col-12"><label class="form-label small fw-semibold">Free Writing</label><textarea name="content" rows="4" class="form-control"></textarea></div>
-          <div class="col-md-6"><label class="form-label small">Daily Achievements</label><textarea name="achievements" rows="2" class="form-control form-control-sm"></textarea></div>
-          <div class="col-md-6"><label class="form-label small">Challenges</label><textarea name="challenges" rows="2" class="form-control form-control-sm"></textarea></div>
-          <div class="col-12"><label class="form-label small">Lessons Learned</label><textarea name="lessons_learned" rows="2" class="form-control form-control-sm"></textarea></div>
+          <div class="col-12"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" class="form-control" required placeholder="Daily reflection headline..."></div>
+          <div class="col-12"><label class="form-label small fw-semibold">Free Writing</label><textarea name="content" rows="5" class="form-control" placeholder="How did today go?"></textarea></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Achievements</label><textarea name="achievements" rows="3" class="form-control form-control-sm"></textarea></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Challenges</label><textarea name="challenges" rows="3" class="form-control form-control-sm"></textarea></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Lessons Learned</label><textarea name="lessons_learned" rows="3" class="form-control form-control-sm"></textarea></div>
         </div>
       </div>
-      <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Entry</button></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Entry</button>
+      </div>
     </form>
   </div>
 </div>

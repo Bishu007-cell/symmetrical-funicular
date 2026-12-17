@@ -2,33 +2,67 @@
 {% block title %}{{ meeting.title }} - Meetings{% endblock %}
 
 {% block content %}
+{% set is_edit = request.args.get('edit') == '1' %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div class="d-flex align-items-center gap-2">
     <a href="{{ url_for('meetings.list_meetings') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i></a>
-    <h4 class="fw-bold mb-0">{{ meeting.title }}</h4>
+    <div>
+      <h4 class="fw-bold mb-0">{{ meeting.title }}</h4>
+      <div class="small text-muted">{{ format_dt(meeting.meeting_at) }}{% if meeting.location %} &middot; {{ meeting.location }}{% endif %}</div>
+    </div>
   </div>
-  <form method="POST" action="{{ url_for('meetings.delete_meeting', meeting_id=meeting.id) }}" class="m-0" onsubmit="return confirm('Delete meeting?');">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
-  </form>
+  <div class="nf-scroll-tabs">
+    <button type="button" id="nf-toggle-meeting-mode" class="btn btn-sm {% if is_edit %}btn-outline-primary{% else %}btn-primary{% endif %}">
+      <i class="bi {% if is_edit %}bi-eye{% else %}bi-pencil-square{% endif %} me-1"></i>
+      <span>{% if is_edit %}View Briefing{% else %}Edit Meeting{% endif %}</span>
+    </button>
+    <form method="POST" action="{{ url_for('meetings.delete_meeting', meeting_id=meeting.id) }}" class="m-0" onsubmit="return confirm('Delete meeting?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+    </form>
+  </div>
 </div>
 
 <div class="row g-4">
   <div class="col-lg-8">
-    <form method="POST" class="nf-card p-3 mb-4">
+    <!-- VIEW MODE (Clean Briefing Surface) -->
+    <div id="nf-meeting-view-pane" class="d-flex flex-column gap-3 {% if is_edit %}d-none{% endif %}">
+      <div class="nf-card p-3 p-md-4">
+        <div class="d-flex flex-wrap gap-2 mb-3 pb-2 border-bottom small">
+          {% if meeting.participants_text %}
+          <span class="badge text-bg-light border text-dark"><i class="bi bi-people me-1"></i>{{ meeting.participants_text }}</span>
+          {% endif %}
+          {% if meeting.follow_up_date %}
+          <span class="badge text-bg-info"><i class="bi bi-calendar-event me-1"></i>Follow-up: {{ meeting.follow_up_date }}</span>
+          {% endif %}
+        </div>
+
+        <h6 class="fw-bold text-uppercase small text-muted mb-2">Agenda</h6>
+        <p class="mb-4" style="white-space: pre-line;">{{ meeting.agenda or 'No agenda recorded.' }}</p>
+
+        <h6 class="fw-bold text-uppercase small text-muted mb-2">Discussion Notes</h6>
+        <div class="p-3 bg-body-tertiary rounded mb-4" style="white-space: pre-line; line-height: 1.65;">{{ meeting.discussion_notes or 'No discussion notes recorded.' }}</div>
+
+        <h6 class="fw-bold text-uppercase small text-muted mb-2">Key Decisions</h6>
+        <div class="p-3 border rounded border-success border-opacity-50 bg-success bg-opacity-10" style="white-space: pre-line;">{{ meeting.decisions or 'No decisions recorded yet.' }}</div>
+      </div>
+    </div>
+
+    <!-- EDIT MODE (Dedicated Form) -->
+    <form id="nf-meeting-edit-pane" method="POST" class="nf-card p-3 p-md-4 mb-4 {% if not is_edit %}d-none{% endif %}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="row g-3">
         <div class="col-md-6"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" value="{{ meeting.title }}" class="form-control" required></div>
-        <div class="col-md-3"><label class="form-label small">Date</label><input type="date" name="meeting_date" value="{{ meeting.meeting_at.strftime('%Y-%m-%d') }}" class="form-control"></div>
-        <div class="col-md-3"><label class="form-label small">Time</label><input type="time" name="meeting_time" value="{{ meeting.meeting_at.strftime('%H:%M') }}" class="form-control"></div>
+        <div class="col-6 col-md-3"><label class="form-label small">Date</label><input type="date" name="meeting_date" value="{{ meeting.meeting_at.strftime('%Y-%m-%d') }}" class="form-control"></div>
+        <div class="col-6 col-md-3"><label class="form-label small">Time</label><input type="time" name="meeting_time" value="{{ meeting.meeting_at.strftime('%H:%M') }}" class="form-control"></div>
         <div class="col-md-6"><label class="form-label small">Location</label><input type="text" name="location" value="{{ meeting.location or '' }}" class="form-control form-control-sm"></div>
         <div class="col-md-6"><label class="form-label small">Follow-up Date</label><input type="date" name="follow_up_date" value="{{ meeting.follow_up_date or '' }}" class="form-control form-control-sm"></div>
         <div class="col-12"><label class="form-label small">Participants</label><input type="text" name="participants_text" value="{{ meeting.participants_text }}" class="form-control form-control-sm"></div>
         <div class="col-12"><label class="form-label small">Agenda</label><textarea name="agenda" rows="2" class="form-control">{{ meeting.agenda }}</textarea></div>
-        <div class="col-12"><label class="form-label small">Discussion Notes</label><textarea name="discussion_notes" rows="5" class="form-control">{{ meeting.discussion_notes }}</textarea></div>
+        <div class="col-12"><label class="form-label small">Discussion Notes</label><textarea name="discussion_notes" rows="6" class="form-control">{{ meeting.discussion_notes }}</textarea></div>
         <div class="col-12"><label class="form-label small">Decisions</label><textarea name="decisions" rows="3" class="form-control">{{ meeting.decisions }}</textarea></div>
       </div>
-      <button type="submit" class="btn btn-primary btn-sm mt-3">Save Meeting</button>
+      <button type="submit" class="btn btn-primary btn-sm mt-3"><i class="bi bi-save me-1"></i>Save &amp; View</button>
     </form>
   </div>
 
@@ -59,7 +93,7 @@
       {% for att in meeting.attachments %}
       <div class="d-flex justify-content-between align-items-center small py-1 border-bottom">
         <span class="text-truncate">{{ att.original_filename }}</span>
-        <a href="{{ url_for('attachments.download_attachment', attachment_id=att.id) }}" class="btn btn-sm btn-outline-primary py-0 px-2"><i class="bi bi-download"></i></a>
+        <a href="{{ url_for('attachments.download_attachment', attachment_id=att.id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i></a>
       </div>
       {% endfor %}
       <form method="POST" action="{{ url_for('meetings.attach_meeting_file', meeting_id=meeting.id) }}" enctype="multipart/form-data" class="mt-2">
@@ -72,4 +106,23 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const toggleBtn = document.getElementById("nf-toggle-meeting-mode");
+  const viewPane = document.getElementById("nf-meeting-view-pane");
+  const editPane = document.getElementById("nf-meeting-edit-pane");
+  if (!toggleBtn || !viewPane || !editPane) return;
+  toggleBtn.addEventListener("click", () => {
+    const editing = editPane.classList.toggle("d-none") === false;
+    viewPane.classList.toggle("d-none", editing);
+    toggleBtn.className = editing ? "btn btn-sm btn-outline-primary" : "btn btn-sm btn-primary";
+    toggleBtn.innerHTML = editing
+      ? '<i class="bi bi-eye me-1"></i><span>View Briefing</span>'
+      : '<i class="bi bi-pencil-square me-1"></i><span>Edit Meeting</span>';
+  });
+})();
+</script>
 {% endblock %}

@@ -5,6 +5,52 @@
 
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
+  // 0. Register Service Worker for Mobile & Desktop System Notifications
+  let swRegistration = null;
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => {
+        swRegistration = reg;
+      })
+      .catch(() => {});
+  }
+
+  window.nfShowSystemNotification = async function (title, body, url) {
+    if (!("Notification" in window)) return false;
+    if (Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+    if (Notification.permission !== "granted") return false;
+
+    const options = {
+      body: body || "",
+      tag: "nf-reminder-" + Date.now(),
+      renotify: true,
+      vibrate: [200, 100, 200],
+      data: { url: url || "/reminders" },
+    };
+
+    try {
+      if (swRegistration) {
+        await swRegistration.showNotification(title, options);
+        return true;
+      }
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        await reg.showNotification(title, options);
+        return true;
+      }
+    } catch (_) {}
+
+    try {
+      new Notification(title, options);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
   // 1. Live Clock
   function updateClock() {
     const el = document.getElementById("nf-live-clock");
@@ -95,15 +141,13 @@
         }
       }
 
-      // Trigger desktop/audio notification for brand-new unread items
+      // Trigger mobile/desktop system notification + audio chime for brand-new unread items
       const newestUnread = data.notifications.find((n) => !n.is_read && n.id > lastNotifId);
       if (newestUnread) {
         lastNotifId = newestUnread.id;
         localStorage.setItem("nf_last_notif_id", String(lastNotifId));
         playChime();
-        if ("Notification" in window && Notification.permission === "granted") {
-          new Notification(newestUnread.title, { body: newestUnread.message });
-        }
+        window.nfShowSystemNotification(newestUnread.title, newestUnread.message, "/reminders");
       }
     } catch (_) {}
   }

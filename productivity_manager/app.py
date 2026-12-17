@@ -10,7 +10,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from flask import Flask, redirect, request, session as flask_session, url_for
+from flask import Flask, redirect, request, send_from_directory, session as flask_session, url_for
 
 from config import Config
 from database.database import SessionLocal, db_session, init_db, utcnow
@@ -92,6 +92,12 @@ def create_app(config_object: type[Config] = Config, start_jobs: bool = True) ->
             )
 
     # 4. Register blueprints
+    @app.route("/sw.js")
+    def service_worker():
+        return send_from_directory(
+            Path(app.static_folder), "sw.js", mimetype="application/javascript"
+        )
+
     for bp in (
         dashboard_bp,
         notes_bp,
@@ -127,7 +133,7 @@ def create_app(config_object: type[Config] = Config, start_jobs: bool = True) ->
         # Track last visited GET page for automatic state continuation
         if (
             request.method == "GET"
-            and request.path not in ("/", "/lock", "/favicon.ico")
+            and request.path not in ("/", "/lock", "/favicon.ico", "/sw.js")
             and not request.path.startswith("/reminders/api/")
             and not request.path.startswith("/static/")
             and request.headers.get("X-Requested-With") != "XMLHttpRequest"
