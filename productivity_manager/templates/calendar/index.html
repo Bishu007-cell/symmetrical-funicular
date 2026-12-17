@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Calendar - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <h4 class="fw-bold mb-0"><i class="bi bi-calendar3 text-primary me-2"></i>{{ month_name }} {{ year }}</h4>
+    <div class="btn-group btn-group-sm">
+      <a href="{{ url_for('calendar.calendar_view', view=view_mode, year=prev_month.year, month=prev_month.month) }}" class="btn btn-outline-secondary"><i class="bi bi-chevron-left"></i></a>
+      <a href="{{ url_for('calendar.calendar_view', view=view_mode, year=today.year, month=today.month, day=today.day) }}" class="btn btn-outline-secondary">Today</a>
+      <a href="{{ url_for('calendar.calendar_view', view=view_mode, year=next_month.year, month=next_month.month) }}" class="btn btn-outline-secondary"><i class="bi bi-chevron-right"></i></a>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <div class="btn-group btn-group-sm">
+      <a href="{{ url_for('calendar.calendar_view', view='month', year=year, month=month) }}" class="btn {% if view_mode == 'month' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Month</a>
+      <a href="{{ url_for('calendar.calendar_view', view='week', year=year, month=month, day=focus_date.day) }}" class="btn {% if view_mode == 'week' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Week</a>
+      <a href="{{ url_for('calendar.calendar_view', view='day', year=year, month=month, day=focus_date.day) }}" class="btn {% if view_mode == 'day' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Day</a>
+    </div>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newEventModal"><i class="bi bi-plus-lg me-1"></i>New Event</button>
+  </div>
+</div>
+
+{% if view_mode == 'month' %}
+<div class="nf-card overflow-hidden mb-4">
+  <div class="nf-cal-grid bg-body-tertiary text-center small fw-bold py-1">
+    <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+  </div>
+  <div class="nf-cal-grid">
+    {% for week in month_weeks %}
+      {% for d in week %}
+      <div class="nf-cal-cell {% if d.month != month %}other-month{% endif %} {% if d == today %}is-today{% endif %}">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <a href="{{ url_for('calendar.calendar_view', view='day', year=d.year, month=d.month, day=d.day) }}" class="small fw-bold text-decoration-none text-reset">{{ d.day }}</a>
+        </div>
+        {% for item in events_by_date.get(d, [])[:4] %}
+          {% if item.url %}
+            <a href="{{ item.url }}" class="nf-cal-pill" style="background-color: {{ item.color }};" title="{{ item.title }}">{{ item.time_str }} {{ item.title }}</a>
+          {% else %}
+            <span class="nf-cal-pill" style="background-color: {{ item.color }};" title="{{ item.title }}">{{ item.time_str }} {{ item.title }}</span>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</div>
+{% elif view_mode == 'week' %}
+<div class="row g-3 mb-4">
+  {% for d in week_days %}
+  <div class="col-md-6 col-lg-3">
+    <div class="nf-card p-3 h-100 {% if d == today %}border-primary{% endif %}">
+      <h6 class="fw-bold border-bottom pb-2">{{ d.strftime('%a, %b %d') }}</h6>
+      {% for item in events_by_date.get(d, []) %}
+        <div class="p-2 mb-2 rounded text-white small" style="background-color: {{ item.color }};">
+          <div class="fw-bold">{{ item.time_str }} &middot; {{ item.title }}</div>
+          {% if item.description %}<div class="opacity-75">{{ item.description }}</div>{% endif %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No items scheduled.</p>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="nf-card p-4 mb-4">
+  <h5 class="fw-bold mb-3">{{ focus_date.strftime('%A, %B %d, %Y') }}</h5>
+  {% for item in events_by_date.get(focus_date, []) %}
+    <div class="p-3 mb-2 border rounded d-flex justify-content-between align-items-center" style="border-left: 4px solid {{ item.color }} !important;">
+      <div>
+        <div class="fw-bold">{{ item.title }}</div>
+        <div class="small text-muted">{{ item.time_str }} &middot; {{ item.kind|title }}{% if item.description %} &middot; {{ item.description }}{% endif %}</div>
+      </div>
+      {% if item.url %}<a href="{{ item.url }}" class="btn btn-sm btn-outline-primary">Open</a>{% endif %}
+    </div>
+  {% else %}
+    <p class="text-muted mb-0">Nothing scheduled for this day.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Custom Events List -->
+{% if raw_events %}
+<div class="nf-card p-3">
+  <h6 class="fw-bold mb-2">Custom Calendar Events in Range</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Event</th><th>Start</th><th>Location</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for ev in raw_events %}
+        <tr>
+          <td class="fw-semibold">{{ ev.title }}</td>
+          <td class="small">{{ format_dt(ev.start_at) }}</td>
+          <td class="small text-muted">{{ ev.location or '-' }}</td>
+          <td class="text-end">
+            <form method="POST" action="{{ url_for('calendar.delete_event', event_id=ev.id) }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="modal fade" id="newEventModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('calendar.create_event') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">New Calendar Event</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" class="form-control" required></div>
+        <div class="row g-2 mb-3">
+          <div class="col-6"><label class="form-label small">Start Date</label><input type="date" name="start_date" value="{{ focus_date }}" class="form-control form-control-sm" required></div>
+          <div class="col-6"><label class="form-label small">Start Time</label><input type="time" name="start_time" value="09:00" class="form-control form-control-sm"></div>
+        </div>
+        <div class="mb-3"><label class="form-label small">Location</label><input type="text" name="location" class="form-control form-control-sm"></div>
+        <div class="mb-3"><label class="form-label small">Description</label><textarea name="description" rows="2" class="form-control form-control-sm"></textarea></div>
+        <div class="row g-2">
+          <div class="col-8">
+            <select name="project_id" class="form-select form-select-sm">
+              <option value="">No Linked Project</option>
+              {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-4"><input type="color" name="color" value="#0ea5e9" class="form-control form-control-color form-control-sm w-100"></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Event</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

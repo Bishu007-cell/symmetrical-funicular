@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ task.title }} - Tasks{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <a href="{{ url_for('tasks.list_tasks') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i></a>
+    <h4 class="fw-bold mb-0">{{ task.title }}</h4>
+  </div>
+  <form method="POST" action="{{ url_for('tasks.delete_task', task_id=task.id) }}" class="m-0" onsubmit="return confirm('Delete this task?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+  </form>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <form method="POST" class="nf-card p-3 mb-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Title</label>
+          <input type="text" name="title" value="{{ task.title }}" class="form-control fw-bold" required>
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Description</label>
+          <textarea name="description" rows="4" class="form-control">{{ task.description }}</textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Status</label>
+          <select name="status" class="form-select form-select-sm">
+            {% for s in statuses %}<option value="{{ s }}" {% if task.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Priority</label>
+          <select name="priority" class="form-select form-select-sm">
+            {% for pr in priorities %}<option value="{{ pr }}" {% if task.priority == pr %}selected{% endif %}>{{ pr }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Project</label>
+          <select name="project_id" class="form-select form-select-sm">
+            <option value="">None</option>
+            {% for p in projects %}<option value="{{ p.id }}" {% if task.project_id == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small">Start Date</label>
+          <input type="date" name="start_date" value="{{ task.start_date or '' }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small">Due Date</label>
+          <input type="date" name="due_date" value="{{ task.due_date or '' }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small">Due Time</label>
+          <input type="time" name="due_time" value="{{ task.due_time.strftime('%H:%M') if task.due_time else '' }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small">Progress (%)</label>
+          <input type="number" name="progress" value="{{ task.progress }}" min="0" max="100" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small">Tags</label>
+          <input type="text" name="tags" value="{{ task.tags|map(attribute='name')|join(', ') }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-6 d-flex align-items-end">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="is_my_day" value="1" id="chkMyDayDetail" {% if task.is_my_day %}checked{% endif %}>
+            <label class="form-check-label small" for="chkMyDayDetail">Include in My Day</label>
+          </div>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm mt-3"><i class="bi bi-save me-1"></i>Save Task</button>
+    </form>
+
+    <!-- Subtasks -->
+    <div class="nf-card p-3 mb-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-list-check me-2 text-primary"></i>Checklist / Subtasks</h6>
+      <form method="POST" action="{{ url_for('tasks.add_subtask', task_id=task.id) }}" class="input-group input-group-sm mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text" name="title" class="form-control" placeholder="Add a subtask..." required>
+        <button class="btn btn-outline-primary" type="submit">Add</button>
+      </form>
+      {% for sub in task.subtasks %}
+      <div class="d-flex justify-content-between align-items-center py-1 border-bottom">
+        <form method="POST" action="{{ url_for('tasks.toggle_subtask', subtask_id=sub.id) }}" class="m-0 d-flex align-items-center gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm {% if sub.is_completed %}btn-success{% else %}btn-outline-secondary{% endif %} py-0 px-1"><i class="bi bi-check"></i></button>
+          <span class="{% if sub.is_completed %}text-decoration-line-through text-muted{% endif %}">{{ sub.title }}</span>
+        </form>
+        <form method="POST" action="{{ url_for('tasks.delete_subtask', subtask_id=sub.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-x-lg"></i></button>
+        </form>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No subtasks yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-4 d-flex flex-column gap-3">
+    <!-- Task Timer -->
+    <div class="nf-card p-3">
+      <h6 class="fw-bold mb-2"><i class="bi bi-stopwatch me-1 text-primary"></i>Time Tracker</h6>
+      <div class="fs-4 fw-bold mb-2">{{ task.actual_minutes }} min logged</div>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        {% if not active_timer or active_timer.is_paused %}
+        <form method="POST" action="{{ url_for('tasks.timer_start', task_id=task.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-success"><i class="bi bi-play-fill me-1"></i>{{ 'Resume' if active_timer else 'Start' }}</button>
+        </form>
+        {% endif %}
+        {% if active_timer and not active_timer.is_paused %}
+        <form method="POST" action="{{ url_for('tasks.timer_pause', task_id=task.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-warning"><i class="bi bi-pause-fill me-1"></i>Pause</button>
+        </form>
+        {% endif %}
+        {% if active_timer %}
+        <form method="POST" action="{{ url_for('tasks.timer_stop', task_id=task.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-danger"><i class="bi bi-stop-fill me-1"></i>Stop &amp; Save</button>
+        </form>
+        {% endif %}
+      </div>
+      <form method="POST" action="{{ url_for('tasks.timer_manual_log', task_id=task.id) }}" class="border-top pt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label small fw-semibold">Manual Time Entry (minutes)</label>
+        <div class="input-group input-group-sm mb-2">
+          <input type="number" name="minutes" value="15" min="1" class="form-control">
+          <button class="btn btn-outline-primary" type="submit">Log</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Task History -->
+    <div class="nf-card p-3">
+      <h6 class="fw-bold mb-2"><i class="bi bi-clock-history me-1"></i>Change History</h6>
+      <div style="max-height: 220px; overflow-y: auto;">
+        {% for h in task.history|reverse %}
+        <div class="small border-bottom py-1">
+          <strong>{{ h.field_name }}</strong>: {{ h.old_value }} &rarr; {{ h.new_value }}
+          <div class="text-muted" style="font-size: 0.72rem;">{{ format_dt(h.changed_at) }}</div>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No history recorded yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

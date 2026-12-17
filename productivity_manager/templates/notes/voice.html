@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Voice Notes - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-mic-fill text-danger me-2"></i>Voice Notes</h4>
+    <p class="text-muted small mb-0">Record audio directly in your browser and store locally</p>
+  </div>
+  <a href="{{ url_for('notes.list_notes') }}" class="btn btn-outline-secondary btn-sm">All Notes</a>
+</div>
+
+<div class="nf-card p-4 mb-4">
+  <div class="row g-3 align-items-center">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Recording Title</label>
+      <input type="text" id="voice-title" class="form-control" placeholder="e.g., Morning Brainstorm">
+    </div>
+    <div class="col-md-7 d-flex flex-wrap align-items-end gap-2">
+      <button id="btn-rec-start" class="btn btn-danger"><i class="bi bi-record-circle me-1"></i>Start Recording</button>
+      <button id="btn-rec-stop" class="btn btn-secondary" disabled><i class="bi bi-stop-circle me-1"></i>Stop &amp; Save</button>
+      <span id="rec-timer" class="fw-mono fw-bold ms-2">00:00</span>
+      <span id="rec-status" class="small text-muted ms-2">Ready</span>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for vn in voice_notes %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <a href="{{ url_for('notes.view_note', note_id=vn.id) }}" class="fw-bold text-decoration-none text-reset">{{ vn.title }}</a>
+        <span class="small text-muted">{{ format_dt(vn.created_at) }}</span>
+      </div>
+      {% if vn.audio_filename %}
+      <audio controls class="w-100 mb-2" src="{{ url_for('notes.serve_voice_audio', filename=vn.audio_filename) }}"></audio>
+      {% endif %}
+      {% if vn.transcript %}
+      <div class="small bg-body-tertiary p-2 rounded mb-2"><strong>Transcript:</strong> {{ vn.transcript }}</div>
+      {% endif %}
+      <div class="d-flex justify-content-between">
+        <a href="{{ url_for('notes.serve_voice_audio', filename=vn.audio_filename) }}" download class="btn btn-sm btn-outline-secondary">Download</a>
+        <form method="POST" action="{{ url_for('notes.delete_note_permanent', note_id=vn.id) }}" class="m-0" onsubmit="return confirm('Delete voice note?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="nf-card p-5 text-center text-muted">
+      <i class="bi bi-mic-mute fs-1 d-block mb-2"></i>
+      No voice recordings yet. Click <strong>Start Recording</strong> above.
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const startBtn = document.getElementById("btn-rec-start");
+  const stopBtn = document.getElementById("btn-rec-stop");
+  const timerEl = document.getElementById("rec-timer");
+  const statusEl = document.getElementById("rec-status");
+  const titleEl = document.getElementById("voice-title");
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+
+  let recorder = null;
+  let chunks = [];
+  let startTime = 0;
+  let intervalId = null;
+
+  startBtn.addEventListener("click", async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recorder = new MediaRecorder(stream);
+      chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = async () => {
+        clearInterval(intervalId);
+        stream.getTracks().forEach((t) => t.stop());
+        const duration = Math.round((Date.now() - startTime) / 1000);
+        const blob = new Blob(chunks, { type: "audio/webm" });
+        const formData = new FormData();
+        formData.append("audio", blob, "recording.webm");
+        formData.append("title", titleEl.value.trim());
+        formData.append("duration", String(duration));
+
+        statusEl.textContent = "Saving recording...";
+        const res = await fetch("{{ url_for('notes.upload_voice_note') }}", {
+          method: "POST",
+          headers: { "X-CSRF-Token": csrf },
+          body: formData,
+        });
+        if (res.ok) {
+          window.location.reload();
+        } else {
+          statusEl.textContent = "Failed to save recording.";
+        }
+      };
+
+      recorder.start();
+      startTime = Date.now();
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      statusEl.textContent = "Recording...";
+      intervalId = setInterval(() => {
+        const sec = Math.floor((Date.now() - startTime) / 1000);
+        const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+        const ss = String(sec % 60).padStart(2, "0");
+        timerEl.textContent = `${mm}:${ss}`;
+      }, 500);
+    } catch (err) {
+      statusEl.textContent = "Microphone access denied or unavailable.";
+    }
+  });
+
+  stopBtn.addEventListener("click", () => {
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+      stopBtn.disabled = true;
+    }
+  });
+})();
+</script>
+{% endblock %}

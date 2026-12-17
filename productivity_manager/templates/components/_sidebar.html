@@ -1,0 +1,64 @@
+{% set p = request.path %}
+<a href="{{ url_for('dashboard.dashboard_view') }}" class="nf-brand gap-2">
+  <i class="bi bi-layers-fill text-primary"></i>
+  <span class="text-truncate">{{ app_name }}</span>
+</a>
+
+<div class="pb-4">
+  <div class="nf-nav-group-label">Workspace</div>
+  <a href="{{ url_for('dashboard.dashboard_view') }}" class="nf-nav-link {% if p.startswith('/dashboard') %}active{% endif %}">
+    <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+  </a>
+  <a href="{{ url_for('tasks.list_tasks', view='my_day') }}" class="nf-nav-link {% if p.startswith('/tasks') and request.args.get('view') == 'my_day' %}active{% endif %}">
+    <i class="bi bi-sun"></i><span>My Day</span>
+  </a>
+  <a href="{{ url_for('tasks.list_tasks', view='inbox') }}" class="nf-nav-link {% if p.startswith('/tasks') and request.args.get('view') == 'inbox' %}active{% endif %}">
+    <i class="bi bi-inbox"></i><span>Inbox</span>
+  </a>
+  <a href="{{ url_for('tasks.list_tasks') }}" class="nf-nav-link {% if p.startswith('/tasks') and request.args.get('view') not in ('my_day', 'inbox') %}active{% endif %}">
+    <i class="bi bi-check2-square"></i><span>Tasks</span>
+  </a>
+  <a href="{{ url_for('projects.list_projects') }}" class="nf-nav-link {% if p.startswith('/projects') %}active{% endif %}">
+    <i class="bi bi-kanban"></i><span>Projects</span>
+  </a>
+  <a href="{{ url_for('calendar.calendar_view') }}" class="nf-nav-link {% if p.startswith('/calendar') %}active{% endif %}">
+    <i class="bi bi-calendar3"></i><span>Calendar</span>
+  </a>
+  <a href="{{ url_for('reminders.list_reminders') }}" class="nf-nav-link {% if p.startswith('/reminders') %}active{% endif %}">
+    <i class="bi bi-alarm"></i><span>Reminders</span>
+  </a>
+
+  <div class="nf-nav-group-label">Knowledge &amp; Life</div>
+  <a href="{{ url_for('notes.list_notes') }}" class="nf-nav-link {% if p.startswith('/notes') and not p.startswith('/notes/voice') %}active{% endif %}">
+    <i class="bi bi-journal-text"></i><span>Notes</span>
+  </a>
+  <a href="{{ url_for('notes.voice_notes_view') }}" class="nf-nav-link {% if p.startswith('/notes/voice') %}active{% endif %}">
+    <i class="bi bi-mic"></i><span>Voice Notes</span>
+  </a>
+  <a href="{{ url_for('meetings.list_meetings') }}" class="nf-nav-link {% if p.startswith('/meetings') %}active{% endif %}">
+    <i class="bi bi-people"></i><span>Meetings</span>
+  </a>
+  <a href="{{ url_for('journal.list_entries') }}" class="nf-nav-link {% if p.startswith('/journal') %}active{% endif %}">
+    <i class="bi bi-book"></i><span>Journal</span>
+  </a>
+  <a href="{{ url_for('goals.goals_dashboard') }}" class="nf-nav-link {% if p.startswith('/goals') %}active{% endif %}">
+    <i class="bi bi-bullseye"></i><span>Goals &amp; Habits</span>
+  </a>
+  <a href="{{ url_for('contacts.list_contacts') }}" class="nf-nav-link {% if p.startswith('/contacts') %}active{% endif %}">
+    <i class="bi bi-person-lines-fill"></i><span>Contacts</span>
+  </a>
+  <a href="{{ url_for('attachments.list_attachments') }}" class="nf-nav-link {% if p.startswith('/attachments') %}active{% endif %}">
+    <i class="bi bi-paperclip"></i><span>Attachments</span>
+  </a>
+
+  <div class="nf-nav-group-label">Insights &amp; System</div>
+  <a href="{{ url_for('search.activity_history') }}" class="nf-nav-link {% if p.startswith('/activity') %}active{% endif %}">
+    <i class="bi bi-clock-history"></i><span>Activity History</span>
+  </a>
+  <a href="{{ url_for('analytics.analytics_view') }}" class="nf-nav-link {% if p.startswith('/analytics') %}active{% endif %}">
+    <i class="bi bi-graph-up"></i><span>Analytics</span>
+  </a>
+  <a href="{{ url_for('settings.settings_view') }}" class="nf-nav-link {% if p.startswith('/settings') %}active{% endif %}">
+    <i class="bi bi-gear"></i><span>Settings</span>
+  </a>
+</div>

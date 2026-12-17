@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Analytics - {{ app_name }}{% endblock %}
+
+{% block content %}
+<h4 class="fw-bold mb-3"><i class="bi bi-graph-up text-primary me-2"></i>Productivity Analytics</h4>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="nf-stat-card"><div class="small text-muted">Daily Score</div><div class="fs-3 fw-bold text-primary">{{ score }}/100</div></div></div>
+  <div class="col-6 col-md-3"><div class="nf-stat-card"><div class="small text-muted">Tasks Completed</div><div class="fs-3 fw-bold text-success">{{ completed_tasks }} / {{ total_tasks }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="nf-stat-card"><div class="small text-muted">Total Focus Time</div><div class="fs-3 fw-bold text-info">{{ total_focus_hours }}h</div></div></div>
+  <div class="col-6 col-md-3"><div class="nf-stat-card"><div class="small text-muted">Active Notes</div><div class="fs-3 fw-bold">{{ total_notes }}</div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold mb-2">7-Day Tasks &amp; Focus Minutes</h6>
+      <div style="height: 240px;"><canvas id="analyticsWeeklyChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold mb-2">Tasks by Status</h6>
+      <div style="height: 240px;"><canvas id="analyticsStatusChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold mb-2">Time Spent per Project (Minutes)</h6>
+      <div style="height: 240px;"><canvas id="analyticsProjectChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold mb-2">Tasks by Priority</h6>
+      <div style="height: 240px;"><canvas id="analyticsPriorityChart"></canvas></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  if (typeof Chart === "undefined") return;
+  new Chart(document.getElementById("analyticsWeeklyChart"), {
+    type: "bar",
+    data: {
+      labels: {{ weekly.labels | tojson }},
+      datasets: [
+        { label: "Completed", data: {{ weekly.tasks_completed | tojson }}, backgroundColor: "#4f46e5" },
+        { label: "Focus Min", data: {{ weekly.focus_minutes | tojson }}, backgroundColor: "#10b981" }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+  new Chart(document.getElementById("analyticsStatusChart"), {
+    type: "doughnut",
+    data: {
+      labels: {{ status_labels | tojson }},
+      datasets: [{ data: {{ status_counts | tojson }}, backgroundColor: ["#6366f1","#0ea5e9","#f59e0b","#10b981","#ef4444","#64748b","#8b5cf6"] }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+  new Chart(document.getElementById("analyticsProjectChart"), {
+    type: "bar",
+    data: {
+      labels: {{ project_time_labels | tojson }},
+      datasets: [{ label: "Minutes", data: {{ project_time_minutes | tojson }}, backgroundColor: "#0ea5e9" }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+  new Chart(document.getElementById("analyticsPriorityChart"), {
+    type: "pie",
+    data: {
+      labels: {{ priority_labels | tojson }},
+      datasets: [{ data: {{ priority_counts | tojson }}, backgroundColor: ["#ef4444","#f59e0b","#3b82f6","#94a3b8"] }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+})();
+</script>
+{% endblock %}

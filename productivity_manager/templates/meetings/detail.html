@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ meeting.title }} - Meetings{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <a href="{{ url_for('meetings.list_meetings') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i></a>
+    <h4 class="fw-bold mb-0">{{ meeting.title }}</h4>
+  </div>
+  <form method="POST" action="{{ url_for('meetings.delete_meeting', meeting_id=meeting.id) }}" class="m-0" onsubmit="return confirm('Delete meeting?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+  </form>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <form method="POST" class="nf-card p-3 mb-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" value="{{ meeting.title }}" class="form-control" required></div>
+        <div class="col-md-3"><label class="form-label small">Date</label><input type="date" name="meeting_date" value="{{ meeting.meeting_at.strftime('%Y-%m-%d') }}" class="form-control"></div>
+        <div class="col-md-3"><label class="form-label small">Time</label><input type="time" name="meeting_time" value="{{ meeting.meeting_at.strftime('%H:%M') }}" class="form-control"></div>
+        <div class="col-md-6"><label class="form-label small">Location</label><input type="text" name="location" value="{{ meeting.location or '' }}" class="form-control form-control-sm"></div>
+        <div class="col-md-6"><label class="form-label small">Follow-up Date</label><input type="date" name="follow_up_date" value="{{ meeting.follow_up_date or '' }}" class="form-control form-control-sm"></div>
+        <div class="col-12"><label class="form-label small">Participants</label><input type="text" name="participants_text" value="{{ meeting.participants_text }}" class="form-control form-control-sm"></div>
+        <div class="col-12"><label class="form-label small">Agenda</label><textarea name="agenda" rows="2" class="form-control">{{ meeting.agenda }}</textarea></div>
+        <div class="col-12"><label class="form-label small">Discussion Notes</label><textarea name="discussion_notes" rows="5" class="form-control">{{ meeting.discussion_notes }}</textarea></div>
+        <div class="col-12"><label class="form-label small">Decisions</label><textarea name="decisions" rows="3" class="form-control">{{ meeting.decisions }}</textarea></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm mt-3">Save Meeting</button>
+    </form>
+  </div>
+
+  <div class="col-lg-4 d-flex flex-column gap-3">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold mb-2"><i class="bi bi-check2-square me-1 text-primary"></i>Convert Action Item to Task</h6>
+      <form method="POST" action="{{ url_for('meetings.convert_action_item', meeting_id=meeting.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text" name="action_title" class="form-control form-control-sm mb-2" placeholder="Action item title..." required>
+        <div class="input-group input-group-sm mb-2">
+          <input type="date" name="due_date" class="form-control">
+          <select name="priority" class="form-select"><option value="Medium">Medium</option><option value="High">High</option><option value="Critical">Critical</option></select>
+        </div>
+        <button type="submit" class="btn btn-sm btn-success w-100">Create Task</button>
+      </form>
+      {% if meeting.action_tasks %}
+      <div class="mt-3 border-top pt-2">
+        <div class="small fw-semibold mb-1">Linked Tasks:</div>
+        {% for t in meeting.action_tasks %}
+        <a href="{{ url_for('tasks.detail_task', task_id=t.id) }}" class="d-block small text-decoration-none py-1">{{ t.title }} ({{ t.status }})</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="nf-card p-3">
+      <h6 class="fw-bold mb-2"><i class="bi bi-paperclip me-1"></i>Attachments</h6>
+      {% for att in meeting.attachments %}
+      <div class="d-flex justify-content-between align-items-center small py-1 border-bottom">
+        <span class="text-truncate">{{ att.original_filename }}</span>
+        <a href="{{ url_for('attachments.download_attachment', attachment_id=att.id) }}" class="btn btn-sm btn-outline-primary py-0 px-2"><i class="bi bi-download"></i></a>
+      </div>
+      {% endfor %}
+      <form method="POST" action="{{ url_for('meetings.attach_meeting_file', meeting_id=meeting.id) }}" enctype="multipart/form-data" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="input-group input-group-sm">
+          <input type="file" name="file" class="form-control" required>
+          <button class="btn btn-outline-primary" type="submit">Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

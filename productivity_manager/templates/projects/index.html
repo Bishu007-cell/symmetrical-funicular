@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Projects - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-kanban text-primary me-2"></i>Projects</h4>
+    <p class="text-muted small mb-0">Track multi-step initiatives, milestones, and real task progress</p>
+  </div>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newProjectModal"><i class="bi bi-plus-lg me-1"></i>New Project</button>
+</div>
+
+<div class="d-flex flex-wrap gap-1 mb-3">
+  <a href="{{ url_for('projects.list_projects') }}" class="btn btn-sm {% if not selected_status %}btn-dark{% else %}btn-outline-secondary{% endif %}">All</a>
+  {% for st in statuses %}
+  <a href="{{ url_for('projects.list_projects', status=st) }}" class="btn btn-sm {% if selected_status == st %}btn-dark{% else %}btn-outline-secondary{% endif %}">{{ st }}</a>
+  {% endfor %}
+</div>
+
+{% if projects %}
+<div class="row g-3">
+  {% for p in projects %}
+  <div class="col-md-6 col-xl-4">
+    <div class="nf-card p-3 h-100 d-flex flex-column" style="border-top: 4px solid {{ p.color }};">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <a href="{{ url_for('projects.detail_project', project_id=p.id) }}" class="fw-bold text-decoration-none text-reset fs-6">{{ p.name }}</a>
+        <span class="badge text-bg-light border">{{ p.status }}</span>
+      </div>
+      <p class="small text-muted flex-grow-1 mb-2">{{ p.description or 'No description provided.' }}</p>
+      <div class="mb-2">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>Progress</span><strong>{{ p.progress }}%</strong>
+        </div>
+        <div class="progress" style="height: 7px;">
+          <div class="progress-bar" style="width: {{ p.progress }}%; background-color: {{ p.color }};"></div>
+        </div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center small text-muted pt-2 border-top">
+        <span><i class="bi bi-check2-square me-1"></i>{{ p.tasks|length }} tasks &middot; {{ p.milestones|length }} milestones</span>
+        <a href="{{ url_for('projects.detail_project', project_id=p.id) }}" class="btn btn-sm btn-outline-primary py-0 px-2">Open</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="nf-card p-5 text-center text-muted">
+  <i class="bi bi-folder2-open fs-1 d-block mb-2"></i>
+  <p class="mb-2">No projects yet.</p>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newProjectModal">Create Your First Project</button>
+</div>
+{% endif %}
+
+<div class="modal fade" id="newProjectModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('projects.create_project') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">New Project</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Project Name</label>
+          <input type="text" name="name" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Description</label>
+          <textarea name="description" rows="3" class="form-control"></textarea>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small">Start Date</label>
+            <input type="date" name="start_date" class="form-control form-control-sm">
+          </div>
+          <div class="col-6">
+            <label class="form-label small">Deadline</label>
+            <input type="date" name="deadline" class="form-control form-control-sm">
+          </div>
+        </div>
+        <div class="row g-2">
+          <div class="col-5">
+            <label class="form-label small">Status</label>
+            <select name="status" class="form-select form-select-sm">
+              {% for st in statuses %}<option value="{{ st }}" {% if st == 'Active' %}selected{% endif %}>{{ st }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-5">
+            <label class="form-label small">Priority</label>
+            <select name="priority" class="form-select form-select-sm">
+              {% for pr in priorities %}<option value="{{ pr }}" {% if pr == 'Medium' %}selected{% endif %}>{{ pr }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-2">
+            <label class="form-label small">Color</label>
+            <input type="color" name="color" value="#4f46e5" class="form-control form-control-color form-control-sm w-100">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" class="btn btn-primary">Create Project</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

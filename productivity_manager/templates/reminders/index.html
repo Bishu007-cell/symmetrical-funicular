@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Reminders - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-alarm text-warning me-2"></i>Reminders &amp; Notifications</h4>
+    <p class="text-muted small mb-0">Persistent SQLite reminders that survive application restarts</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if ('Notification' in window) Notification.requestPermission();">Enable Desktop Alerts</button>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newReminderModal"><i class="bi bi-plus-lg me-1"></i>New Reminder</button>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-1 mb-3">
+  <a href="{{ url_for('reminders.list_reminders', view='pending') }}" class="btn btn-sm {% if filter_mode == 'pending' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Pending</a>
+  <a href="{{ url_for('reminders.list_reminders', view='overdue') }}" class="btn btn-sm {% if filter_mode == 'overdue' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Overdue / Due</a>
+  <a href="{{ url_for('reminders.list_reminders', view='completed') }}" class="btn btn-sm {% if filter_mode == 'completed' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Completed</a>
+</div>
+
+<div class="nf-card">
+  {% if reminders %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Reminder</th>
+          <th>Next Trigger</th>
+          <th class="d-none d-md-table-cell">Recurrence</th>
+          <th>Priority</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in reminders %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ r.title }}</div>
+            {% if r.description %}<div class="small text-muted">{{ r.description }}</div>{% endif %}
+          </td>
+          <td class="small {% if r.next_trigger_at <= now and not r.is_completed %}text-danger fw-bold{% endif %}">
+            {{ format_dt(r.next_trigger_at) }}
+          </td>
+          <td class="d-none d-md-table-cell small">
+            <span class="badge text-bg-light border">{{ r.recurrence|title }}</span>
+          </td>
+          <td><span class="badge text-bg-{{ 'danger' if r.priority == 'Critical' else ('warning' if r.priority == 'High' else 'secondary') }}">{{ r.priority }}</span></td>
+          <td class="text-end">
+            <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+              {% if not r.is_completed %}
+              <form method="POST" action="{{ url_for('reminders.snooze_reminder', reminder_id=r.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="minutes" value="15">
+                <button class="btn btn-sm btn-outline-warning py-0 px-2" title="Snooze 15m">Snooze 15m</button>
+              </form>
+              <form method="POST" action="{{ url_for('reminders.complete_reminder', reminder_id=r.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-success py-0 px-2">Done</button>
+              </form>
+              <form method="POST" action="{{ url_for('reminders.dismiss_reminder', reminder_id=r.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-secondary py-0 px-2">Dismiss</button>
+              </form>
+              {% endif %}
+              <form method="POST" action="{{ url_for('reminders.delete_reminder', reminder_id=r.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center text-muted">
+    <i class="bi bi-bell-slash fs-1 d-block mb-2"></i>
+    No reminders in this view.
+  </div>
+  {% endif %}
+</div>
+
+<div class="modal fade" id="newReminderModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('reminders.create_reminder') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">Schedule Reminder</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Title</label>
+          <input type="text" name="title" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Description</label>
+          <textarea name="description" rows="2" class="form-control"></textarea>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small">Date (UTC)</label>
+            <input type="date" name="remind_date" value="{{ now.strftime('%Y-%m-%d') }}" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small">Time (UTC)</label>
+            <input type="time" name="remind_time" value="{{ now.strftime('%H:%M') }}" class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small">Recurrence</label>
+            <select name="recurrence" class="form-select form-select-sm">
+              {% for val, lbl in recurrences %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-3">
+            <label class="form-label small">Interval</label>
+            <input type="number" name="recurrence_interval" value="1" min="1" class="form-control form-control-sm">
+          </div>
+          <div class="col-3">
+            <label class="form-label small">Priority</label>
+            <select name="priority" class="form-select form-select-sm">
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+              <option value="Critical">Critical</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small">Link Task</label>
+            <select name="task_id" class="form-select form-select-sm">
+              <option value="">None</option>
+              {% for t in tasks %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small">Link Project</label>
+            <select name="project_id" class="form-select form-select-sm">
+              <option value="">None</option>
+              {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" class="btn btn-primary">Save Reminder</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

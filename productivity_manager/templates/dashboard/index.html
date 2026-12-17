@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h3 class="mb-0 fw-bold">Welcome back, {{ current_user.display_name if current_user else 'Owner' }}</h3>
+    <p class="text-muted small mb-0">{{ today.strftime('%A, %B %d, %Y') }} &middot; Local SQLite Workspace</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('notes.list_notes') }}#newNoteModal" data-bs-toggle="modal" data-bs-target="#quickCaptureModal" class="btn btn-primary btn-sm"><i class="bi bi-lightning-charge me-1"></i>Quick Capture</a>
+    <a href="{{ url_for('notes.voice_notes_view') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-mic me-1"></i>Voice Note</a>
+    <a href="{{ url_for('journal.list_entries') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-book me-1"></i>Journal</a>
+    <a href="{{ url_for('attachments.list_attachments') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-upload me-1"></i>Upload</a>
+  </div>
+</div>
+
+<!-- Quick Action Bar -->
+<div class="nf-card p-3 mb-4">
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <span class="small fw-semibold text-muted me-2">Quick Actions:</span>
+    <a href="{{ url_for('notes.list_notes') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-journal-plus me-1"></i>New Note</a>
+    <a href="{{ url_for('tasks.list_tasks') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-square me-1"></i>New Task</a>
+    <a href="{{ url_for('reminders.list_reminders') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-alarm me-1"></i>New Reminder</a>
+    <a href="{{ url_for('projects.list_projects') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-kanban me-1"></i>New Project</a>
+    <a href="{{ url_for('notes.voice_notes_view') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-mic me-1"></i>Record Voice</a>
+    <a href="{{ url_for('attachments.list_attachments') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-paperclip me-1"></i>Upload File</a>
+    <a href="{{ url_for('journal.list_entries') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pen me-1"></i>Write Journal</a>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="nf-stat-card">
+      <div class="small text-muted">Today's Tasks</div>
+      <div class="fs-3 fw-bold text-primary">{{ today_tasks|length }}</div>
+      <a href="{{ url_for('tasks.list_tasks', view='my_day') }}" class="small text-decoration-none">Open My Day &rarr;</a>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="nf-stat-card">
+      <div class="small text-muted">Overdue Tasks</div>
+      <div class="fs-3 fw-bold {% if overdue_tasks %}text-danger{% else %}text-success{% endif %}">{{ overdue_tasks|length }}</div>
+      <a href="{{ url_for('tasks.list_tasks', view='overdue') }}" class="small text-decoration-none">Review Overdue &rarr;</a>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="nf-stat-card">
+      <div class="small text-muted">Pending Reminders</div>
+      <div class="fs-3 fw-bold text-warning">{{ pending_reminders|length }}</div>
+      <div class="small text-muted">{{ overdue_reminders_count }} due now</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="nf-stat-card">
+      <div class="small text-muted">Productivity Score</div>
+      <div class="fs-3 fw-bold text-success">{{ productivity_score }}<span class="fs-6 text-muted">/100</span></div>
+      <div class="small text-muted">{{ completed_today_count }} done today ({{ total_completed_count }} total)</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Dashboard Grid -->
+<div class="row g-4">
+  <!-- Left Column -->
+  <div class="col-lg-8 d-flex flex-column gap-4">
+    <!-- Weekly Progress Chart -->
+    <div class="nf-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-line me-2 text-primary"></i>Weekly Progress</h6>
+        <a href="{{ url_for('analytics.analytics_view') }}" class="small text-decoration-none">Full Analytics</a>
+      </div>
+      <div style="height: 220px;">
+        <canvas id="weeklyProgressChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Today & Overdue Tasks -->
+    <div class="nf-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-check2-circle me-2 text-primary"></i>Focus Tasks (Today &amp; Overdue)</h6>
+        <a href="{{ url_for('tasks.list_tasks') }}" class="small text-decoration-none">All Tasks ({{ incomplete_count }} open)</a>
+      </div>
+      {% set focus_list = overdue_tasks + today_tasks %}
+      {% if focus_list %}
+        <div class="list-group list-group-flush">
+          {% for t in focus_list[:8] %}
+          <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 text-truncate">
+              <form method="POST" action="{{ url_for('tasks.toggle_complete', task_id=t.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-success py-0 px-1" title="Mark complete"><i class="bi bi-check"></i></button>
+              </form>
+              <a href="{{ url_for('tasks.detail_task', task_id=t.id) }}" class="text-decoration-none text-reset fw-medium text-truncate">{{ t.title }}</a>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+              {% if t.due_date and t.due_date < today %}
+                <span class="badge text-bg-danger">Overdue</span>
+              {% elif t.due_date == today %}
+                <span class="badge text-bg-primary">Today</span>
+              {% endif %}
+              <span class="badge text-bg-secondary">{{ t.priority }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-4 text-muted small">
+          <i class="bi bi-check-all fs-3 d-block mb-1"></i>No overdue or due-today tasks.
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Active Projects -->
+    <div class="nf-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-kanban me-2 text-primary"></i>Active Projects</h6>
+        <a href="{{ url_for('projects.list_projects') }}" class="small text-decoration-none">View All</a>
+      </div>
+      {% if active_projects %}
+        <div class="row g-3">
+          {% for p in active_projects %}
+          <div class="col-md-6">
+            <a href="{{ url_for('projects.detail_project', project_id=p.id) }}" class="text-decoration-none text-reset d-block p-2 border rounded">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong class="text-truncate">{{ p.name }}</strong>
+                <span class="badge text-bg-light border">{{ p.progress }}%</span>
+              </div>
+              <div class="progress" style="height: 6px;">
+                <div class="progress-bar" style="width: {{ p.progress }}%; background-color: {{ p.color }};"></div>
+              </div>
+              <div class="small text-muted mt-1">{{ p.status }}{% if p.deadline %} &middot; Due {{ p.deadline }}{% endif %}</div>
+            </a>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-3 text-muted small">No active projects yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right Column -->
+  <div class="col-lg-4 d-flex flex-column gap-4">
+    <!-- Pending Reminders -->
+    <div class="nf-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-alarm me-2 text-warning"></i>Pending Reminders</h6>
+        <a href="{{ url_for('reminders.list_reminders') }}" class="small text-decoration-none">Manage</a>
+      </div>
+      {% if pending_reminders %}
+        <div class="d-flex flex-column gap-2">
+          {% for r in pending_reminders %}
+          <div class="p-2 border rounded">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <strong class="small">{{ r.title }}</strong>
+              <span class="badge text-bg-secondary">{{ r.recurrence }}</span>
+            </div>
+            <div class="small text-muted">{{ format_dt(r.next_trigger_at) }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-3 text-muted small">No pending reminders.</div>
+      {% endif %}
+    </div>
+
+    <!-- Recent Notes -->
+    <div class="nf-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-journal-text me-2 text-info"></i>Recent Notes</h6>
+        <a href="{{ url_for('notes.list_notes') }}" class="small text-decoration-none">All Notes</a>
+      </div>
+      {% if recent_notes %}
+        <div class="d-flex flex-column gap-2">
+          {% for n in recent_notes %}
+          <a href="{{ url_for('notes.view_note', note_id=n.id) }}" class="text-decoration-none text-reset p-2 border rounded note-label-{{ n.color_label }}">
+            <div class="fw-semibold small text-truncate">{{ n.title }}</div>
+            <div class="text-muted" style="font-size: 0.75rem;">{{ n.note_type|title }} &middot; {{ format_dt(n.updated_at) }}</div>
+          </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-3 text-muted small">No notes created yet.</div>
+      {% endif %}
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="nf-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-2 text-secondary"></i>Recent Activity</h6>
+        <a href="{{ url_for('search.activity_history') }}" class="small text-decoration-none">Timeline</a>
+      </div>
+      {% if recent_activities %}
+        <div class="d-flex flex-column gap-2">
+          {% for a in recent_activities[:7] %}
+          <div class="small border-bottom pb-1">
+            <div>{{ a.summary }}</div>
+            <div class="text-muted" style="font-size: 0.72rem;">{{ format_dt(a.created_at) }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-3 text-muted small">No recorded activity yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const ctx = document.getElementById("weeklyProgressChart");
+  if (!ctx || typeof Chart === "undefined") return;
+  new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: {{ weekly_series.labels | tojson }},
+      datasets: [
+        {
+          label: "Tasks Completed",
+          data: {{ weekly_series.tasks_completed | tojson }},
+          backgroundColor: "rgba(79, 70, 229, 0.75)",
+          borderRadius: 4
+        },
+        {
+          label: "Focus Minutes",
+          data: {{ weekly_series.focus_minutes | tojson }},
+          backgroundColor: "rgba(16, 185, 129, 0.65)",
+          borderRadius: 4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+})();
+</script>
+{% endblock %}

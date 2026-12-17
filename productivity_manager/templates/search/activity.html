@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Activity History - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Activity History</h4>
+    <p class="text-muted small mb-0">Chronological log of all workspace actions and manual entries</p>
+  </div>
+  <form method="POST" action="{{ url_for('search.add_manual_activity') }}" class="d-flex gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="summary" class="form-control form-control-sm" placeholder="Log manual activity..." required>
+    <button class="btn btn-primary btn-sm" type="submit">Log</button>
+  </form>
+</div>
+
+<div class="nf-card p-3">
+  {% for a in activities %}
+  <div class="d-flex justify-content-between align-items-start py-2 border-bottom">
+    <div>
+      <span class="badge text-bg-light border me-2">{{ a.entity_type }}</span>
+      <span>{{ a.summary }}</span>
+    </div>
+    <span class="small text-muted flex-shrink-0 ms-2">{{ format_dt(a.created_at) }}</span>
+  </div>
+  {% else %}
+  <p class="text-muted text-center py-4 mb-0">No activity recorded yet.</p>
+  {% endfor %}
+</div>
+{% endblock %}

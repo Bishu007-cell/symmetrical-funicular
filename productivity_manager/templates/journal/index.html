@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Journal - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-book text-primary me-2"></i>Daily Journal</h4>
+    <p class="text-muted small mb-0">Reflect on events, achievements, challenges, and lessons learned</p>
+  </div>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newJournalModal"><i class="bi bi-plus-lg me-1"></i>New Entry</button>
+</div>
+
+<form class="nf-card p-2 mb-4 d-flex flex-wrap gap-2" method="GET">
+  <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm flex-grow-1" placeholder="Search journal entries...">
+  <select name="mood" class="form-select form-select-sm" style="width: auto;">
+    <option value="">All Moods</option>
+    {% for m in moods %}<option value="{{ m }}" {% if selected_mood == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-sm btn-outline-primary" type="submit">Filter</button>
+</form>
+
+{% if grouped_entries %}
+  {% for entry_date, entries in grouped_entries.items() %}
+  <div class="mb-4">
+    <h6 class="fw-bold text-muted text-uppercase small mb-2">{{ entry_date.strftime('%A, %B %d, %Y') }}</h6>
+    <div class="d-flex flex-column gap-3">
+      {% for e in entries %}
+      <div class="nf-card p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <h5 class="fw-bold mb-0">{{ e.title }}</h5>
+            {% if e.mood %}<span class="badge text-bg-info mt-1">{{ e.mood }}</span>{% endif %}
+          </div>
+          <form method="POST" action="{{ url_for('journal.delete_entry', entry_id=e.id) }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+          </form>
+        </div>
+        {% if e.content %}<p class="mb-2">{{ e.content }}</p>{% endif %}
+        <div class="row g-2 small">
+          {% if e.achievements %}<div class="col-md-4"><div class="p-2 bg-body-tertiary rounded"><strong>Achievements:</strong><br>{{ e.achievements }}</div></div>{% endif %}
+          {% if e.challenges %}<div class="col-md-4"><div class="p-2 bg-body-tertiary rounded"><strong>Challenges:</strong><br>{{ e.challenges }}</div></div>{% endif %}
+          {% if e.lessons_learned %}<div class="col-md-4"><div class="p-2 bg-body-tertiary rounded"><strong>Lessons:</strong><br>{{ e.lessons_learned }}</div></div>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="nf-card p-5 text-center text-muted">
+  <i class="bi bi-journal-bookmark fs-1 d-block mb-2"></i>
+  No journal entries yet.
+</div>
+{% endif %}
+
+<div class="modal fade" id="newJournalModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('journal.create_entry') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">New Journal Entry</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-5"><label class="form-label small fw-semibold">Date</label><input type="date" name="entry_date" value="{{ today }}" class="form-control"></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Mood</label>
+            <select name="mood" class="form-select"><option value="">Optional</option>{% for m in moods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-md-12"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" class="form-control" required placeholder="Daily reflection..."></div>
+          <div class="col-12"><label class="form-label small fw-semibold">Free Writing</label><textarea name="content" rows="4" class="form-control"></textarea></div>
+          <div class="col-md-6"><label class="form-label small">Daily Achievements</label><textarea name="achievements" rows="2" class="form-control form-control-sm"></textarea></div>
+          <div class="col-md-6"><label class="form-label small">Challenges</label><textarea name="challenges" rows="2" class="form-control form-control-sm"></textarea></div>
+          <div class="col-12"><label class="form-label small">Lessons Learned</label><textarea name="lessons_learned" rows="2" class="form-control form-control-sm"></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Entry</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,223 @@
+/* NexusFlow Client-Side Interactivity: Quick Capture, Notifications, Kanban, Autosave, Clock */
+
+(function () {
+  "use strict";
+
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+
+  // 1. Live Clock
+  function updateClock() {
+    const el = document.getElementById("nf-live-clock");
+    if (!el) return;
+    const now = new Date();
+    el.textContent = now.toLocaleString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+  updateClock();
+  setInterval(updateClock, 30000);
+
+  // 2. Keyboard Shortcuts (Ctrl+K -> Search, Alt+N -> Quick Capture)
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      const searchInput = document.getElementById("nf-global-search-input");
+      if (searchInput) searchInput.focus();
+    }
+    if (e.altKey && e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      const modalEl = document.getElementById("quickCaptureModal");
+      if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    }
+  });
+
+  // 3. Offline Notification Sound (Web Audio API)
+  function playChime() {
+    if (document.body.dataset.soundEnabled !== "true") return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    } catch (_) {}
+  }
+
+  // 4. Reminder & Notification Polling
+  let lastNotifId = parseInt(localStorage.getItem("nf_last_notif_id") || "0", 10);
+
+  async function pollNotifications() {
+    if (document.body.dataset.notificationsEnabled !== "true") return;
+    try {
+      const res = await fetch("/reminders/api/notifications", {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+
+      const badge = document.getElementById("nf-notif-badge");
+      if (badge) {
+        badge.textContent = data.unread_count;
+        badge.classList.toggle("d-none", data.unread_count === 0);
+      }
+
+      const listEl = document.getElementById("nf-notif-list");
+      if (listEl) {
+        if (!data.notifications.length) {
+          listEl.innerHTML = '<div class="p-3 text-center text-muted small">No notifications yet.</div>';
+        } else {
+          listEl.innerHTML = data.notifications
+            .map(
+              (n) => `
+              <div class="p-2 border-bottom ${n.is_read ? "opacity-75" : "bg-body-tertiary"}">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <strong class="small">${escapeHtml(n.title)}</strong>
+                  ${!n.is_read ? `<button class="btn btn-sm btn-link p-0 text-decoration-none nf-mark-read" data-id="${n.id}">Mark read</button>` : ""}
+                </div>
+                <div class="small text-muted">${escapeHtml(n.message)}</div>
+                <div class="text-muted" style="font-size:0.7rem;">${escapeHtml(n.created_at)}</div>
+              </div>`
+            )
+            .join("");
+        }
+      }
+
+      // Trigger desktop/audio notification for brand-new unread items
+      const newestUnread = data.notifications.find((n) => !n.is_read && n.id > lastNotifId);
+      if (newestUnread) {
+        lastNotifId = newestUnread.id;
+        localStorage.setItem("nf_last_notif_id", String(lastNotifId));
+        playChime();
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification(newestUnread.title, { body: newestUnread.message });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  document.addEventListener("click", async function (e) {
+    const readBtn = e.target.closest(".nf-mark-read");
+    if (readBtn) {
+      e.preventDefault();
+      const id = readBtn.dataset.id;
+      await fetch(`/reminders/api/notifications/${id}/read`, {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrfToken },
+      });
+      pollNotifications();
+    }
+    const readAllBtn = e.target.closest("#nf-mark-all-read");
+    if (readAllBtn) {
+      e.preventDefault();
+      await fetch("/reminders/api/notifications/read-all", {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrfToken },
+      });
+      pollNotifications();
+    }
+  });
+
+  if (document.getElementById("nf-notif-badge")) {
+    pollNotifications();
+    setInterval(pollNotifications, 15000);
+  }
+
+  // 5. Kanban Drag & Drop
+  let draggedTaskId = null;
+  document.querySelectorAll(".nf-kanban-card").forEach((card) => {
+    card.addEventListener("dragstart", () => {
+      draggedTaskId = card.dataset.taskId;
+      card.classList.add("opacity-50");
+    });
+    card.addEventListener("dragend", () => {
+      card.classList.remove("opacity-50");
+      draggedTaskId = null;
+    });
+  });
+
+  document.querySelectorAll(".nf-kanban-col").forEach((col) => {
+    col.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      col.classList.add("drag-over");
+    });
+    col.addEventListener("dragleave", () => {
+      col.classList.remove("drag-over");
+    });
+    col.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      col.classList.remove("drag-over");
+      if (!draggedTaskId) return;
+      const newStatus = col.dataset.status;
+      const res = await fetch(`/tasks/${draggedTaskId}/move-status`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (res.ok) {
+        window.location.reload();
+      }
+    });
+  });
+
+  // 6. Debounced Note Autosave
+  const noteEditor = document.getElementById("nf-note-autosave-form");
+  if (noteEditor) {
+    const noteId = noteEditor.dataset.noteId;
+    const titleEl = noteEditor.querySelector('[name="title"]');
+    const contentEl = noteEditor.querySelector('[name="content"]');
+    const statusEl = document.getElementById("nf-autosave-status");
+    let timer = null;
+
+    const triggerAutosave = () => {
+      clearTimeout(timer);
+      if (statusEl) statusEl.textContent = "Saving...";
+      timer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/notes/${noteId}/autosave`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrfToken,
+            },
+            body: JSON.stringify({
+              title: titleEl ? titleEl.value : "",
+              content: contentEl ? contentEl.value : "",
+            }),
+          });
+          if (res.ok && statusEl) {
+            statusEl.textContent = "Saved automatically";
+          }
+        } catch (_) {
+          if (statusEl) statusEl.textContent = "Autosave offline";
+        }
+      }, 900);
+    };
+
+    if (titleEl) titleEl.addEventListener("input", triggerAutosave);
+    if (contentEl) contentEl.addEventListener("input", triggerAutosave);
+  }
+})();

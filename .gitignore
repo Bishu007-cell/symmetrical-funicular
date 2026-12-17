@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Local runtime data & secrets
+productivity_manager/instance/
+productivity_manager/logs/
+productivity_manager/storage/
+*.db
+*.db-wal
+*.db-shm
+secret.key
+My_app.zip

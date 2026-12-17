@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Notes - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-journal-text text-primary me-2"></i>Smart Notes</h4>
+    <p class="text-muted small mb-0">Markdown, rich text, voice recordings, images, and document attachments</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#newFolderModal"><i class="bi bi-folder-plus me-1"></i>New Folder</button>
+    <a href="{{ url_for('notes.voice_notes_view') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-mic me-1"></i>Record Voice</a>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newNoteModal"><i class="bi bi-plus-lg me-1"></i>New Note</button>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Folders & Filters -->
+  <div class="col-lg-3">
+    <div class="nf-card p-3 mb-3">
+      <h6 class="fw-bold small text-uppercase text-muted mb-2">Views</h6>
+      <div class="list-group list-group-flush">
+        <a href="{{ url_for('notes.list_notes') }}" class="list-group-item list-group-item-action px-2 py-1 {% if view_filter == 'all' and not selected_folder_id %}active{% endif %}">All Notes</a>
+        <a href="{{ url_for('notes.list_notes', view='favorites') }}" class="list-group-item list-group-item-action px-2 py-1 {% if view_filter == 'favorites' %}active{% endif %}">Favorites</a>
+        <a href="{{ url_for('notes.list_notes', view='archived') }}" class="list-group-item list-group-item-action px-2 py-1 {% if view_filter == 'archived' %}active{% endif %}">Archived</a>
+        <a href="{{ url_for('notes.list_notes', view='trash') }}" class="list-group-item list-group-item-action px-2 py-1 {% if view_filter == 'trash' %}active{% endif %}">Trash</a>
+      </div>
+
+      <h6 class="fw-bold small text-uppercase text-muted mt-3 mb-2">Folders</h6>
+      <div class="list-group list-group-flush">
+        {% for f in folders %}
+        <a href="{{ url_for('notes.list_notes', folder_id=f.id) }}" class="list-group-item list-group-item-action px-2 py-1 d-flex align-items-center gap-2 {% if selected_folder_id == f.id %}active{% endif %}">
+          <i class="bi {{ f.icon }}" style="color: {{ f.color }};"></i>
+          <span class="text-truncate">{{ f.name }}</span>
+        </a>
+        {% endfor %}
+      </div>
+
+      {% if tags %}
+      <h6 class="fw-bold small text-uppercase text-muted mt-3 mb-2">Tags</h6>
+      <div class="d-flex flex-wrap gap-1">
+        {% for t in tags %}
+        <a href="{{ url_for('notes.list_notes', tag=t.name) }}" class="badge text-bg-light border text-decoration-none {% if selected_tag == t.name %}border-primary text-primary{% endif %}">#{{ t.name }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Notes Grid -->
+  <div class="col-lg-9">
+    <form class="nf-card p-2 mb-3 d-flex flex-wrap gap-2" method="GET" action="{{ url_for('notes.list_notes') }}">
+      <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm flex-grow-1" style="min-width: 180px;" placeholder="Search note titles, content, transcripts...">
+      <select name="type" class="form-select form-select-sm" style="width: auto;">
+        <option value="">All Types</option>
+        {% for val, label in note_types %}
+        <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+    </form>
+
+    {% if notes %}
+    <div class="row g-3">
+      {% for n in notes %}
+      <div class="col-md-6 col-xl-4">
+        <div class="nf-card p-3 h-100 d-flex flex-column note-label-{{ n.color_label }}">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+            <a href="{{ url_for('notes.view_note', note_id=n.id) }}" class="fw-bold text-decoration-none text-reset text-truncate">{{ n.title }}</a>
+            <div class="d-flex gap-1 flex-shrink-0">
+              {% if n.is_pinned %}<i class="bi bi-pin-angle-fill text-primary" title="Pinned"></i>{% endif %}
+              {% if n.is_favorite %}<i class="bi bi-star-fill text-warning" title="Favorite"></i>{% endif %}
+            </div>
+          </div>
+          <div class="small text-muted mb-2">
+            <span class="badge text-bg-light border">{{ n.note_type|title }}</span>
+            {% if n.folder %}<span class="ms-1">{{ n.folder.name }}</span>{% endif %}
+          </div>
+          <p class="small text-muted flex-grow-1 mb-2" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+            {{ n.content or n.transcript or n.image_caption or 'No text content' }}
+          </p>
+          {% if n.tags %}
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            {% for t in n.tags %}<span class="badge text-bg-secondary bg-opacity-25 text-reset">#{{ t.name }}</span>{% endfor %}
+          </div>
+          {% endif %}
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top small text-muted">
+            <span>{{ format_dt(n.updated_at) }}</span>
+            <div class="d-flex gap-1">
+              {% if n.is_trashed %}
+              <form method="POST" action="{{ url_for('notes.toggle_note_flag', note_id=n.id, flag='restore') }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-success py-0 px-2">Restore</button>
+              </form>
+              <form method="POST" action="{{ url_for('notes.delete_note_permanent', note_id=n.id) }}" class="m-0" onsubmit="return confirm('Permanently delete this note?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button>
+              </form>
+              {% else %}
+              <a href="{{ url_for('notes.view_note', note_id=n.id) }}" class="btn btn-sm btn-outline-primary py-0 px-2">Open</a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="nf-card p-5 text-center text-muted">
+      <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
+      <p class="mb-2">No notes match this view.</p>
+      <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newNoteModal">Create Your First Note</button>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- New Note Modal -->
+<div class="modal fade" id="newNoteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('notes.create_note') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h5 class="modal-title">Create Note</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Title</label>
+            <input type="text" name="title" class="form-control" required placeholder="Note title...">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Note Type</label>
+            <select name="note_type" class="form-select">
+              {% for val, label in note_types %}
+              <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Content (Markdown supported)</label>
+            <textarea name="content" rows="6" class="form-control" placeholder="Write your note..."></textarea>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Folder</label>
+            <select name="folder_id" class="form-select form-select-sm">
+              <option value="">None</option>
+              {% for f in folders %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Color Label</label>
+            <select name="color_label" class="form-select form-select-sm">
+              <option value="default">Default</option>
+              <option value="indigo">Indigo</option>
+              <option value="emerald">Emerald</option>
+              <option value="amber">Amber</option>
+              <option value="rose">Rose</option>
+              <option value="sky">Sky</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Tags (comma-separated)</label>
+            <input type="text" name="tags" class="form-control form-control-sm" placeholder="ideas, work, urgent">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Link to Project</label>
+            <select name="project_id" class="form-select form-select-sm">
+              <option value="">None</option>
+              {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Attach Image or Document</label>
+            <input type="file" name="file" class="form-control form-control-sm">
+          </div>
+          <div class="col-12">
+            <input type="text" name="image_caption" class="form-control form-control-sm" placeholder="Optional image caption or attachment description">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Note</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- New Folder Modal -->
+<div class="modal fade" id="newFolderModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('notes.create_folder') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h6 class="modal-title">New Folder</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-2">
+          <label class="form-label small">Folder Name</label>
+          <input type="text" name="name" class="form-control" required>
+        </div>
+        <div>
+          <label class="form-label small">Color</label>
+          <input type="color" name="color" class="form-control form-control-color" value="#4f46e5">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" class="btn btn-primary btn-sm">Create Folder</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

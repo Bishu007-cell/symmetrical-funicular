@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="{{ current_theme }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body data-notifications-enabled="{{ 'true' if notifications_enabled else 'false' }}"
+      data-sound-enabled="{{ 'true' if notification_sound else 'false' }}">
+
+<div class="nf-shell">
+  <!-- Desktop Sidebar -->
+  <aside class="nf-sidebar d-none d-lg-flex">
+    {% include 'components/_sidebar.html' %}
+  </aside>
+
+  <!-- Mobile Offcanvas Sidebar -->
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel" style="width: 260px;">
+    <div class="offcanvas-header border-bottom py-2">
+      <h6 class="offcanvas-title fw-bold" id="mobileSidebarLabel">{{ app_name }}</h6>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+      {% include 'components/_sidebar.html' %}
+    </div>
+  </div>
+
+  <!-- Main Column -->
+  <div class="nf-main">
+    <!-- Top Bar -->
+    <header class="nf-topbar">
+      <div class="d-flex align-items-center gap-2 flex-grow-1">
+        <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Menu">
+          <i class="bi bi-list fs-5"></i>
+        </button>
+
+        <form class="d-flex flex-grow-1" style="max-width: 420px;" action="{{ url_for('search.search_view') }}" method="GET">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="search" id="nf-global-search-input" name="q" value="{{ request.args.get('q', '') }}" class="form-control border-start-0" placeholder="Search everything... (Ctrl+K)">
+          </div>
+        </form>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        {% if global_active_timer %}
+        <a href="{{ url_for('tasks.detail_task', task_id=global_active_timer.task_id) }}" class="btn btn-sm btn-warning d-none d-md-inline-flex align-items-center gap-1">
+          <i class="bi bi-stopwatch"></i>
+          <span>{{ 'Paused' if global_active_timer.is_paused else 'Timer Running' }}</span>
+        </a>
+        {% endif %}
+
+        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#quickCaptureModal">
+          <i class="bi bi-plus-lg"></i><span class="d-none d-sm-inline">Quick Capture</span>
+        </button>
+
+        <!-- Notification Bell Dropdown -->
+        <div class="dropdown">
+          <button class="btn btn-outline-secondary btn-sm position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span id="nf-notif-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger {% if unread_notifications_count == 0 %}d-none{% endif %}">
+              {{ unread_notifications_count }}
+            </span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end p-0 shadow" style="width: 320px; max-width: 92vw;">
+            <div class="d-flex justify-content-between align-items-center p-2 border-bottom">
+              <strong class="small">Notifications</strong>
+              <button class="btn btn-sm btn-link p-0 text-decoration-none" id="nf-mark-all-read">Mark all read</button>
+            </div>
+            <div id="nf-notif-list" style="max-height: 300px; overflow-y: auto;"></div>
+            <div class="p-2 border-top text-center">
+              <a href="{{ url_for('reminders.list_reminders') }}" class="small text-decoration-none">Manage Reminders</a>
+            </div>
+          </div>
+        </div>
+
+        <span id="nf-live-clock" class="small text-muted d-none d-xl-inline"></span>
+
+        {% if current_user and current_user.lock_enabled %}
+        <form method="POST" action="{{ url_for('dashboard.lock_now') }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-secondary btn-sm" title="Lock Workspace"><i class="bi bi-lock"></i></button>
+        </form>
+        {% endif %}
+
+        <a href="{{ url_for('settings.settings_view') }}" class="btn btn-outline-secondary btn-sm" title="Settings">
+          <i class="bi bi-person-circle"></i>
+        </a>
+      </div>
+    </header>
+
+    <!-- Page Body -->
+    <main class="nf-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show py-2" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<!-- Mobile Bottom Navigation -->
+<nav class="nf-mobile-bottom-nav d-lg-none" aria-label="Mobile Navigation">
+  <a href="{{ url_for('dashboard.dashboard_view') }}" class="{% if request.path.startswith('/dashboard') %}active{% endif %}">
+    <i class="bi bi-speedometer2"></i><span>Home</span>
+  </a>
+  <a href="{{ url_for('tasks.list_tasks') }}" class="{% if request.path.startswith('/tasks') %}active{% endif %}">
+    <i class="bi bi-check2-square"></i><span>Tasks</span>
+  </a>
+  <button type="button" data-bs-toggle="modal" data-bs-target="#quickCaptureModal" class="text-primary">
+    <i class="bi bi-plus-circle-fill fs-3"></i>
+  </button>
+  <a href="{{ url_for('notes.list_notes') }}" class="{% if request.path.startswith('/notes') %}active{% endif %}">
+    <i class="bi bi-journal-text"></i><span>Notes</span>
+  </a>
+  <a href="{{ url_for('calendar.calendar_view') }}" class="{% if request.path.startswith('/calendar') %}active{% endif %}">
+    <i class="bi bi-calendar3"></i><span>Calendar</span>
+  </a>
+</nav>
+
+{% include 'components/_quick_capture_modal.html' %}
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

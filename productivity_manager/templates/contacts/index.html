@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Contacts - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-person-lines-fill text-primary me-2"></i>Contacts &amp; Directory</h4>
+    <p class="text-muted small mb-0">People and organizations linked to your projects and meetings</p>
+  </div>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newContactModal"><i class="bi bi-plus-lg me-1"></i>Add Contact</button>
+</div>
+
+<form class="nf-card p-2 mb-3 d-flex gap-2" method="GET">
+  <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Search name, organization, email...">
+  <button class="btn btn-sm btn-outline-primary" type="submit">Search</button>
+</form>
+
+<div class="nf-card">
+  {% if contacts %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Organization / Role</th>
+          <th class="d-none d-md-table-cell">Email</th>
+          <th class="d-none d-sm-table-cell">Phone</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in contacts %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ c.name }}</div>
+            {% if c.description %}<div class="small text-muted">{{ c.description }}</div>{% endif %}
+          </td>
+          <td class="small">{{ c.organization or '-' }}{% if c.position %} &middot; {{ c.position }}{% endif %}</td>
+          <td class="d-none d-md-table-cell small">{{ c.email or '-' }}</td>
+          <td class="d-none d-sm-table-cell small">{{ c.phone or '-' }}</td>
+          <td class="text-end">
+            <form method="POST" action="{{ url_for('contacts.delete_contact', contact_id=c.id) }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center text-muted">No contacts added yet.</div>
+  {% endif %}
+</div>
+
+<div class="modal fade" id="newContactModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('contacts.create_contact') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">Add Contact</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-2">
+          <div class="col-12"><label class="form-label small fw-semibold">Name</label><input type="text" name="name" class="form-control" required></div>
+          <div class="col-6"><label class="form-label small">Organization</label><input type="text" name="organization" class="form-control form-control-sm"></div>
+          <div class="col-6"><label class="form-label small">Position</label><input type="text" name="position" class="form-control form-control-sm"></div>
+          <div class="col-6"><label class="form-label small">Email</label><input type="email" name="email" class="form-control form-control-sm"></div>
+          <div class="col-6"><label class="form-label small">Phone</label><input type="text" name="phone" class="form-control form-control-sm"></div>
+          <div class="col-12"><label class="form-label small">Important Dates</label><input type="text" name="important_dates" class="form-control form-control-sm" placeholder="e.g., Birthday Jan 12"></div>
+          <div class="col-12"><label class="form-label small">Notes</label><textarea name="description" rows="2" class="form-control form-control-sm"></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Contact</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

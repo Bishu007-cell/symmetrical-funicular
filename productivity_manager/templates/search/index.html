@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Global Search - {{ app_name }}{% endblock %}
+
+{% block content %}
+<h4 class="fw-bold mb-3"><i class="bi bi-search text-primary me-2"></i>Global Search</h4>
+
+<form class="nf-card p-3 mb-4" method="GET" action="{{ url_for('search.search_view') }}">
+  <div class="row g-2">
+    <div class="col-md-4"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Keywords..."></div>
+    <div class="col-md-2">
+      <select name="category" class="form-select form-select-sm">
+        {% for c in ['all','notes','tasks','projects','reminders','journal','meetings','contacts','attachments'] %}
+        <option value="{{ c }}" {% if category == c %}selected{% endif %}>{{ c|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="tag" class="form-select form-select-sm">
+        <option value="">Any Tag</option>
+        {% for t in tags %}<option value="{{ t.name }}" {% if selected_tag == t.name %}selected{% endif %}>#{{ t.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2"><input type="date" name="date_from" value="{{ date_from or '' }}" class="form-control form-control-sm"></div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Search</button>
+    </div>
+  </div>
+</form>
+
+<p class="small text-muted mb-3">Found <strong>{{ total_hits }}</strong> matching item(s).</p>
+
+<div class="row g-3">
+  {% if results.notes %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold">Notes ({{ results.notes|length }})</h6>
+      {% for n in results.notes %}
+      <a href="{{ url_for('notes.view_note', note_id=n.id) }}" class="d-block py-1 border-bottom text-decoration-none">{{ n.title }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if results.tasks %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold">Tasks ({{ results.tasks|length }})</h6>
+      {% for t in results.tasks %}
+      <a href="{{ url_for('tasks.detail_task', task_id=t.id) }}" class="d-block py-1 border-bottom text-decoration-none">{{ t.title }} <span class="badge text-bg-light border">{{ t.status }}</span></a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if results.projects %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold">Projects ({{ results.projects|length }})</h6>
+      {% for p in results.projects %}
+      <a href="{{ url_for('projects.detail_project', project_id=p.id) }}" class="d-block py-1 border-bottom text-decoration-none">{{ p.name }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if results.reminders %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold">Reminders ({{ results.reminders|length }})</h6>
+      {% for r in results.reminders %}
+      <div class="py-1 border-bottom small">{{ r.title }} &middot; {{ format_dt(r.next_trigger_at) }}</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if results.journal %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold">Journal ({{ results.journal|length }})</h6>
+      {% for j in results.journal %}
+      <div class="py-1 border-bottom small"><strong>{{ j.entry_date }}</strong>: {{ j.title }}</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if results.meetings %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold">Meetings ({{ results.meetings|length }})</h6>
+      {% for m in results.meetings %}
+      <a href="{{ url_for('meetings.detail_meeting', meeting_id=m.id) }}" class="d-block py-1 border-bottom text-decoration-none">{{ m.title }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if results.contacts %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold">Contacts ({{ results.contacts|length }})</h6>
+      {% for c in results.contacts %}
+      <div class="py-1 border-bottom small">{{ c.name }} ({{ c.organization or c.email or '-' }})</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if results.attachments %}
+  <div class="col-md-6">
+    <div class="nf-card p-3">
+      <h6 class="fw-bold">Attachments ({{ results.attachments|length }})</h6>
+      {% for a in results.attachments %}
+      <a href="{{ url_for('attachments.download_attachment', attachment_id=a.id) }}" class="d-block py-1 border-bottom text-decoration-none">{{ a.original_filename }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

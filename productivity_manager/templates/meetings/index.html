@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Meetings - {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-people text-primary me-2"></i>Meetings</h4>
+    <p class="text-muted small mb-0">Agendas, discussion notes, decisions, and actionable tasks</p>
+  </div>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newMeetingModal"><i class="bi bi-plus-lg me-1"></i>New Meeting</button>
+</div>
+
+{% if meetings %}
+<div class="row g-3">
+  {% for m in meetings %}
+  <div class="col-md-6">
+    <div class="nf-card p-3 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start mb-1">
+        <a href="{{ url_for('meetings.detail_meeting', meeting_id=m.id) }}" class="fw-bold fs-6 text-decoration-none text-reset">{{ m.title }}</a>
+        <span class="small text-muted">{{ format_dt(m.meeting_at) }}</span>
+      </div>
+      {% if m.location %}<div class="small text-muted mb-2"><i class="bi bi-geo-alt me-1"></i>{{ m.location }}</div>{% endif %}
+      <p class="small text-muted flex-grow-1 mb-2">{{ m.agenda or m.discussion_notes or 'No agenda recorded.' }}</p>
+      <div class="d-flex justify-content-between align-items-center pt-2 border-top small">
+        <span class="text-muted">{{ m.action_tasks|length }} converted tasks</span>
+        <a href="{{ url_for('meetings.detail_meeting', meeting_id=m.id) }}" class="btn btn-sm btn-outline-primary py-0 px-2">Open</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="nf-card p-5 text-center text-muted">
+  <i class="bi bi-calendar-check fs-1 d-block mb-2"></i>
+  No meetings recorded yet.
+</div>
+{% endif %}
+
+<div class="modal fade" id="newMeetingModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('meetings.create_meeting') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">Record Meeting</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" class="form-control" required></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Date</label><input type="date" name="meeting_date" value="{{ today }}" class="form-control"></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Time</label><input type="time" name="meeting_time" value="10:00" class="form-control"></div>
+          <div class="col-md-6"><label class="form-label small">Location / Link</label><input type="text" name="location" class="form-control form-control-sm"></div>
+          <div class="col-md-6"><label class="form-label small">Project</label>
+            <select name="project_id" class="form-select form-select-sm"><option value="">None</option>{% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-12"><label class="form-label small">Participants</label><input type="text" name="participants_text" class="form-control form-control-sm" placeholder="Names..."></div>
+          <div class="col-12"><label class="form-label small">Agenda</label><textarea name="agenda" rows="2" class="form-control form-control-sm"></textarea></div>
+          <div class="col-12"><label class="form-label small">Discussion Notes</label><textarea name="discussion_notes" rows="3" class="form-control form-control-sm"></textarea></div>
+          <div class="col-12"><label class="form-label small">Decisions</label><textarea name="decisions" rows="2" class="form-control form-control-sm"></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Meeting</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
