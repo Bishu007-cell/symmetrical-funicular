@@ -17,7 +17,7 @@
 </div>
 
 <!-- View Tabs -->
-<div class="d-flex flex-wrap gap-1 mb-3">
+<div class="nf-scroll-tabs mb-3">
   {% for vkey, vlabel in [('all','All Tasks'), ('my_day','My Day'), ('inbox','Inbox'), ('upcoming','Upcoming'), ('overdue','Overdue'), ('priority','Priority'), ('completed','Completed')] %}
   <a href="{{ url_for('tasks.list_tasks', view=vkey, layout=layout) }}" class="btn btn-sm {% if view == vkey %}btn-dark{% else %}btn-outline-secondary{% endif %}">{{ vlabel }}</a>
   {% endfor %}

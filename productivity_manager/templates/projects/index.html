@@ -10,7 +10,7 @@
   <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newProjectModal"><i class="bi bi-plus-lg me-1"></i>New Project</button>
 </div>
 
-<div class="d-flex flex-wrap gap-1 mb-3">
+<div class="nf-scroll-tabs mb-3">
   <a href="{{ url_for('projects.list_projects') }}" class="btn btn-sm {% if not selected_status %}btn-dark{% else %}btn-outline-secondary{% endif %}">All</a>
   {% for st in statuses %}
   <a href="{{ url_for('projects.list_projects', status=st) }}" class="btn btn-sm {% if selected_status == st %}btn-dark{% else %}btn-outline-secondary{% endif %}">{{ st }}</a>

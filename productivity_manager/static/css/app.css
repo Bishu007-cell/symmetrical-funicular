@@ -247,6 +247,13 @@ body {
 .note-label-rose { border-left: 4px solid #f43f5e; }
 .note-label-sky { border-left: 4px solid #0ea5e9; }
 
+/* Mobile Scrollable Tab / Action Strip */
+.nf-scroll-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
 /* Mobile Bottom Nav */
 .nf-mobile-bottom-nav {
   display: none;
@@ -258,13 +265,54 @@ body {
   }
   .nf-main {
     margin-left: 0;
-    padding-bottom: 68px;
+    padding-bottom: 76px;
   }
   .nf-content {
-    padding: 1rem 0.85rem;
+    padding: 1rem 0.9rem;
   }
   .nf-topbar {
     padding: 0 0.75rem;
+    gap: 0.5rem;
+    height: auto;
+    min-height: var(--nf-topbar-height);
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+  .nf-topbar .btn-sm {
+    min-height: 36px;
+    padding: 0.35rem 0.65rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Horizontal swipeable tabs & quick actions on mobile */
+  .nf-scroll-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 0.35rem;
+    gap: 0.5rem;
+  }
+  .nf-scroll-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .nf-scroll-tabs .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 38px;
+    padding: 0.4rem 0.85rem;
+    display: inline-flex;
+    align-items: center;
+  }
+  /* More breathing room for buttons & button groups on mobile */
+  .nf-content .btn-sm {
+    min-height: 36px;
+    padding: 0.38rem 0.75rem;
+  }
+  .nf-content .btn-group-sm > .btn {
+    min-height: 36px;
+    padding: 0.38rem 0.75rem;
   }
   .nf-cal-cell {
     min-height: 76px;
@@ -276,12 +324,13 @@ body {
     bottom: 0;
     left: 0;
     right: 0;
-    height: 60px;
+    height: 64px;
     background-color: var(--nf-surface);
     border-top: 1px solid var(--nf-border);
     z-index: 1035;
     justify-content: space-around;
     align-items: center;
+    padding: 0 0.25rem;
   }
   .nf-mobile-bottom-nav a,
   .nf-mobile-bottom-nav button {
@@ -289,18 +338,19 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     color: var(--nf-muted);
     text-decoration: none;
     background: none;
     border: none;
-    padding: 0.25rem 0.5rem;
+    padding: 0.35rem 0.65rem;
+    min-width: 52px;
   }
   .nf-mobile-bottom-nav a.active {
     color: var(--nf-accent);
     font-weight: 600;
   }
   .nf-mobile-bottom-nav i {
-    font-size: 1.2rem;
+    font-size: 1.25rem;
   }
 }
